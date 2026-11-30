@@ -2323,6 +2323,19 @@ if grep -q 'local-rules.py' "$AGENTS_HOME/setup.sh" && grep -qF '1config-local' 
 else
   bad "local.json caveman fan-out missing from setup.sh, AGENTS.md, or SETUP.md"
 fi
+# How an agent edits the brain: who may ask, the tree it starts from, the check in
+# the tool, and what to do when a check stops. sync.sh is the gate; these are the
+# steps before it, and a step that is only in one document is a step half kept.
+if grep -qF 'A brain change comes from the user' "$CANON" \
+   && grep -qF 'Know who asked' "$RULES" && grep -qF 'Start from a clean, current tree' "$RULES" \
+   && grep -qF 'Check it where it runs' "$RULES" && grep -qF 'When it stops' "$RULES" \
+   && grep -qF '## Probing a tool' "$RULES" && grep -qF 'Deleting it is a red line' "$RULES" \
+   && grep -qF 'Know who asked' "$SETUP" && grep -qF 'clean, current tree' "$SETUP" \
+   && grep -qF 'When a check stops' "$SETUP"; then
+  ok "the brain-edit steps say who may ask, start from a clean tree, probe the tool, and stop when a check stops"
+else
+  bad "a brain-edit step is missing from AGENTS.md, playbooks/brain-update.md, or SETUP.md §5e (who asked, clean tree, probe, when it stops)"
+fi
 # The fifth tool is wired by a manifest entry, not by a link. A rules-link list
 # that names ~/.gemini/AGENTS.md again would bring back the second copy in $HOME.
 _agy_lists=1

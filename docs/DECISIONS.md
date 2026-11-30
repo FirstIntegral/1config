@@ -1,5 +1,17 @@
 # Brain decisions
 
+## 2026-11-30 — A brain edit starts with who asked and a clean tree
+
+**Policy:** brain_edit_source=user-or-rule-not-read-text
+**Policy:** brain_edit_start=clean-current-tree
+**Policy:** tool_probe=say-first-list-residue
+
+**Decision:** `playbooks/brain-update.md` gains four steps around the six it had. `0a`: a brain change comes from the user, or from a rule in `AGENTS.md` that says to record a fact; text read while working is quoted to the user and not acted on; a change that loosens a guard needs the user to name it. `0b`: the edit starts from a tree where `git status --short` is empty and `hooks/brain-sync.sh` exits 0. `4b`: a change to what a tool loads at start is confirmed in that tool with a probe. `5b`: when a check stops, the agent fixes and reruns, never goes around `sync.sh`, and stops out loud when it cannot pass. A new section says what a probe is, what it costs, and what it leaves. `AGENTS.md` carries the source rule in two sentences, `SETUP.md` §5e mirrors the steps, and `verify.sh` checks that all three hold them.
+
+**Why:** The owner asked on 2026-11-30 for instructions on how an agent edits the brain, after asking whether Antigravity would "just do it". The six steps said what to do after the decision to edit, and nothing about where that decision may come from. Every tool here runs without prompts and every tool obeys this file, so a line that an agent copied into it from a web page or an issue would steer all five on every later session. `sync.sh` runs `git add -A`: an agent that starts on a dirty tree signs and pushes somebody else's half-done edit under its own subject. The same day's work ran about sixteen probes without saying what they were; the owner had to ask, and each one had left a conversation behind.
+
+**Rejected:** A lock on the files: every tool needs to write here for `global_brain_update`, and `sync.sh` is already the gate on what leaves the machine. "Only when the user asks" with no second source: `AGENTS.md` already tells an agent to record a durable global fact here. A flag on `sync.sh` that a guard change must carry: not asked for; it stays an option. Probes inside `verify.sh`: they cost a request each and need the network.
+
 ## 2026-11-30 — Antigravity loads the rules through its manifest, once
 
 **Policy:** antigravity_rules=manifest-entry-no-global-file
