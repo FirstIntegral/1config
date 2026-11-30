@@ -1,5 +1,16 @@
 # Brain decisions
 
+## 2026-11-30 — sync.sh starts no pager, and a terminal fixture runs as CI runs it
+
+**Policy:** sync_pager=none
+**Policy:** terminal_fixture=no-term-under-timeout
+
+**Decision:** `sync.sh` exports `GIT_PAGER=cat`. The fixtures that give a script a terminal (`_sync_typed` in `verify.sh`, `bsync_typed` in `hooks/trust-test.sh`) run it with no `TERM` and under `timeout -k 5 120`. The `verify.sh` one sets `PAGER` to a script that leaves a mark, and fails when the mark exists. `playbooks/brain-update.md` tells the agent to read the CI run after the push.
+
+**Why:** CI runs 46454154054 (`430b23b`) and 46456059395 (`405996e`) did not finish: both jobs sat until the 15-minute limit. The person-gate fixture answers `change trust` through `script`, so `sync.sh` had a terminal for the first time in a test. Its `git log -1` lines then opened `less`. The runner has no `TERM`, so `less` printed `WARNING: terminal is not fully functional` and `Press RETURN to continue`, and waited. `verify.sh` passed on this machine five times, because `TERM` is set here and `less -F` leaves at once. The two commits were pushed and reported as done with their runs unread. Reproduced in an `ubuntu:24.04` container with `less` installed and `TERM` unset; the same container without `less` passed.
+
+**Rejected:** `git --no-pager` on the two lines only: the next `git log` added to the script pages again. `TERM=dumb` in the workflow file: it hides the wait on the runner, and a person's `sync.sh` on a bare console still waits. Dropping the typed fixtures: they are the only test that a person can pass the gate. Raising the job limit.
+
 ## 2026-11-30 — A trust change is held where it arrives, and every other update arrives by itself
 
 **Policy:** trust_files_pull=person-at-terminal

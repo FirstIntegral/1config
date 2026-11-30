@@ -39,6 +39,9 @@ done
 
 cd "$AGENTS_HOME"
 AGENTS_HOME="$(pwd -P)"
+# This script prints lines and ends. Run at a terminal, `git log` would open a
+# pager, and a pager on a terminal with no TERM waits for RETURN.
+export GIT_PAGER=cat
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "sync.sh: $AGENTS_HOME is not a git repo" >&2; exit 1; }
 repo_root="$(realpath "$(git rev-parse --show-toplevel)")"
 [ "$repo_root" = "$AGENTS_HOME" ] || {

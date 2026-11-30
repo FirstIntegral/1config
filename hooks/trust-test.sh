@@ -348,10 +348,12 @@ bsync_ask_notty() {
   OUT="$(env AGENTS_HOME="$1/brain" GNUPGHOME="$GH" BRAIN_SIGNERS_FILE="$T/signers" \
     setsid -w bash "$HOOKS/brain-sync.sh" --ask 2>&1)" || RC=$?
 }
+# No TERM, as on a CI runner, and a two-minute limit: a pager or a second
+# question on that terminal ends the case as a failure, not as a run that hangs.
 bsync_typed() {  # bsync_typed ROOT ANSWER
   RC=0
-  OUT="$(env AGENTS_HOME="$1/brain" GNUPGHOME="$GH" BRAIN_SIGNERS_FILE="$T/signers" \
-    script -qec "bash $(printf '%q' "$HOOKS/brain-sync.sh") --ask" /dev/null <<<"$2" 2>&1)" || RC=$?
+  OUT="$(env -u TERM -u GIT_PAGER PAGER=cat AGENTS_HOME="$1/brain" GNUPGHOME="$GH" BRAIN_SIGNERS_FILE="$T/signers" \
+    timeout -k 5 120 script -qec "bash $(printf '%q' "$HOOKS/brain-sync.sh") --ask" /dev/null <<<"$2" 2>&1)" || RC=$?
 }
 if command -v setsid >/dev/null 2>&1 && command -v script >/dev/null 2>&1; then
   r="$(new_brain)"

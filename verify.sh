@@ -413,11 +413,19 @@ if [ -x "$AGENTS_HOME/sync.sh" ] && [ -n "$_k1" ] && [ -n "$_k2" ]; then
     AGENTS_HOME="$_synctmp" AGENTS_UPDATE_LOCK_HELD=1 GNUPGHOME="$_gh" \
       BRAIN_SIGNERS_FILE="$VTMP/brain-signers" setsid -w bash "$_syncsrc" "$@" >"$VTMP/sync.out" 2>&1 || _rc=$?
   }
+  # A CI runner has no TERM. A pager on such a terminal prints "Press RETURN to
+  # continue" and waits: CI run 46454154054 sat in sync.sh's `git log` until its
+  # 15-minute limit, and a machine with TERM set never showed it. So the typed
+  # run has no TERM, its pager leaves a mark, and a run that waits ends as a
+  # failure after two minutes.
+  printf '#!/bin/sh\n: > "%s"\nexec cat\n' "$VTMP/pager-was-run" > "$VTMP/pager-mark.sh"
+  chmod +x "$VTMP/pager-mark.sh"
   _sync_typed() {  # _sync_typed ANSWER ARGS...
     local _answer="$1"
     shift
     _rc=0
     AGENTS_HOME="$_synctmp" AGENTS_UPDATE_LOCK_HELD=1 GNUPGHOME="$_gh" BRAIN_SIGNERS_FILE="$VTMP/brain-signers" \
+      PAGER="$VTMP/pager-mark.sh" env -u TERM -u GIT_PAGER timeout -k 5 120 \
       script -qec "bash $(printf '%q ' "$_syncsrc" "$@")" /dev/null <<<"$_answer" >"$VTMP/sync.out" 2>&1 || _rc=$?
   }
   if command -v setsid >/dev/null 2>&1 && command -v script >/dev/null 2>&1; then
@@ -452,6 +460,12 @@ if [ -x "$AGENTS_HOME/sync.sh" ] && [ -n "$_k1" ] && [ -n "$_k2" ]; then
       ok "person gate: the two words typed at a terminal publish the change"
     else
       bad "person gate: a person at a terminal could not publish a trust change (exit $_rc)"
+    fi
+    # That run printed its "committed" and "pushed" lines to a terminal.
+    if [ ! -e "$VTMP/pager-was-run" ]; then
+      ok "sync.sh at a terminal starts no pager"
+    else
+      bad "sync.sh started a pager at a terminal: with no TERM it waits for RETURN, and CI stops at its time limit"
     fi
     # A commit made by hand and handed to sync.sh for the push is held the same way.
     _obefore="$(git -C "$_syncbare" rev-parse main)"
