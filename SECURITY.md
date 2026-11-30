@@ -1,6 +1,6 @@
 # Security
 
-1config installs rules, permission settings, and scripts for four AI coding tools, and it updates itself from GitHub at login. Two things are worth an attacker's time: the repository, because what it holds runs on every machine that follows it, and the agents, because by default they run shell commands without asking.
+1config installs rules, permission settings, and scripts for five AI coding tools, and it updates itself from GitHub at login. Two things are worth an attacker's time: the repository, because what it holds runs on every machine that follows it, and the agents, because by default they run shell commands without asking.
 
 This file says which guards exist, what they do not cover, and how to report a hole. The decisions behind each choice are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
@@ -16,7 +16,7 @@ This is one person's configuration repository. There is no bounty and no promise
 
 | When | What runs |
 |---|---|
-| `bash ~/.agents/setup.sh` | Writes the four rules symlinks, the permission lists and modes in three tool configs, two Claude hooks, the guard and updater schedule, a login autostart entry, and `git config --global gpg.program`. `setup.sh --dry-run` prints the whole list. |
+| `bash ~/.agents/setup.sh` | Writes the five rules symlinks, the permission lists and modes in four tool configs, two Claude hooks, the guard and updater schedule, a login autostart entry, and `git config --global gpg.program`. `setup.sh --dry-run` prints the whole list. |
 | Every graphical login | The boot dashboard: `hooks/brain-sync.sh` fetches and fast-forwards this checkout, `setup.sh` runs when that pull moved it, then `verify.sh`. |
 | Daily, and two minutes after login | The guards: symlink check, memory-residue check. No model is called. |
 | Login and resume | The updater, for the CLIs that mise does not manage. |
@@ -40,7 +40,7 @@ All of it runs as the user. `setup.sh` never calls `sudo`. The one root-owned fi
 
 ### Not defended, on purpose
 
-1. **Agents run shell commands without a prompt.** `bash_without_prompt` ships `true`: Claude Code `bypassPermissions`, Grok `always-approve`, OpenCode `"*": "allow"`. Text an agent reads can steer it: a web page, a dependency's README, an issue, a file in a cloned repository. The command it then runs has the user's rights, which include the files, the ssh keys, the tokens, and the signing key. The deny list is short (`rm -rf /`, `rm -rf ~`, `rm -rf $HOME`, `sudo rm *`, `mkfs*`, `dd if=* of=/dev/*`). It stops a slip, not an adversary. The red lines in `AGENTS.md` are instructions to a model, not enforcement. To opt out, set `"bash_without_prompt": false` in `local.json`, or run the tools inside a sandbox, a container, or a VM. Vigil, a separate repository, puts a human approval in front of some commands on the machines that run it; 1config neither installs it nor depends on it.
+1. **Agents run shell commands without a prompt.** `bash_without_prompt` ships `true`: Claude Code `bypassPermissions`, Grok `always-approve`, OpenCode `"*": "allow"`, Antigravity CLI `always-proceed`. Text an agent reads can steer it: a web page, a dependency's README, an issue, a file in a cloned repository. The command it then runs has the user's rights, which include the files, the ssh keys, the tokens, and the signing key. The deny list is short (`rm -rf /`, `rm -rf ~`, `rm -rf $HOME`, `sudo rm *`, `mkfs*`, `dd if=* of=/dev/*`). It stops a slip, not an adversary. The red lines in `AGENTS.md` are instructions to a model, not enforcement. To opt out, set `"bash_without_prompt": false` in `local.json`, or run the tools inside a sandbox, a container, or a VM. Vigil, a separate repository, puts a human approval in front of some commands on the machines that run it; 1config neither installs it nor depends on it.
 2. **A signature means "made on one of the owner's machines". It does not mean "a person approved this".** The owner's signing key has no passphrase, so that an agent can sign with nobody at the keyboard. Any process that runs as the user can sign, an agent included, and anyone who copies `~/.gnupg` holds a working key. The signature gate therefore stops an attacker who holds only a push credential. It does not stop one who runs code on a machine that signs. Disk encryption protects the key at rest.
 3. **Each machine trusts every machine that holds a listed key.** One compromised machine can push a signed commit, and the others install it at their next login.
 4. **GitHub settings are not managed from here.** Branch protection, required signatures, secret scanning, and push protection are repository settings. No guard above assumes that any of them is on.

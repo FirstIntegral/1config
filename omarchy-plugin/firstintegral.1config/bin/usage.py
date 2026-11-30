@@ -1120,11 +1120,14 @@ def bar_summary(agents: list[dict]) -> dict:
     return {"label": label, "alarm": alarm, "todayTokens": today, "lines": lines}
 
 
+# The five CLIs the rules file is linked into. `agy` is the Antigravity CLI.
+AGENT_TOOLS = ("claude", "grok", "opencode", "cursor-agent", "agy")
 LINK_RELS = (
     Path(".claude/CLAUDE.md"),
     Path(".grok/AGENTS.md"),
     Path(".config/opencode/AGENTS.md"),
     Path(".cursor/AGENTS.md"),
+    Path(".gemini/AGENTS.md"),
 )
 
 
@@ -1502,26 +1505,26 @@ def brain_status(home: Path, which=None, git=None) -> dict:
         runner(root, ["rev-list", "--left-right", "--count", "origin/main...HEAD"])
     )
 
-    if links == 4:
-        link_state, link_detail = "ok", "4/4"
+    if links == len(LINK_RELS):
+        link_state, link_detail = "ok", f"{links}/{len(LINK_RELS)}"
     elif links == 0:
-        link_state, link_detail = "fail", "0/4"
+        link_state, link_detail = "fail", f"0/{len(LINK_RELS)}"
     else:
-        link_state, link_detail = "warn", f"{links}/4"
+        link_state, link_detail = "warn", f"{links}/{len(LINK_RELS)}"
 
     hook_state, hook_detail = _ratio(_count_files(root, HOOK_FILES), len(HOOK_FILES))
     scaffold_state, scaffold_detail = _ratio(_count_files(root, SCAFFOLD_FILES), len(SCAFFOLD_FILES))
-    tool_hits = sum(1 for name in ("claude", "grok", "opencode", "cursor-agent") if finder(name))
-    if tool_hits == 4:
-        tool_state, tool_detail = "ok", "4/4"
+    tool_hits = sum(1 for name in AGENT_TOOLS if finder(name))
+    if tool_hits == len(AGENT_TOOLS):
+        tool_state, tool_detail = "ok", f"{tool_hits}/{len(AGENT_TOOLS)}"
     elif tool_hits == 0:
-        tool_state, tool_detail = "fail", "0/4"
+        tool_state, tool_detail = "fail", f"0/{len(AGENT_TOOLS)}"
     else:
-        tool_state, tool_detail = "warn", f"{tool_hits}/4"
+        tool_state, tool_detail = "warn", f"{tool_hits}/{len(AGENT_TOOLS)}"
     tex_state, tex_detail = ("ok", "ready") if finder("latexmk") or finder("pdflatex") else ("fail", "missing")
     lean_ready = bool(finder("lean")) or (home / ".elan" / "bin" / "lean").is_file()
     lean_state, lean_detail = ("ok", "ready") if lean_ready else ("fail", "missing")
-    tools = [{"id": name, "present": finder(name) is not None} for name in ("claude", "grok", "opencode", "cursor-agent")]
+    tools = [{"id": name, "present": finder(name) is not None} for name in AGENT_TOOLS]
 
     tree_vital = _vital("tree", "checkout", "Work tree", tree_state, tree_detail)
     if tree_state != "ok" and tree_more:
@@ -1585,14 +1588,14 @@ def brain_status(home: Path, which=None, git=None) -> dict:
         )
     return {
         "name": "1config",
-        "oneLine": "One rules file for Claude, Grok, OpenCode, and Cursor Code. This checkout is the global brain.",
+        "oneLine": "One rules file for Claude, Grok, OpenCode, Cursor Code, and Antigravity. This checkout is the global brain.",
         "remoteLabel": "FirstIntegral/1config",
         "present": present,
         "commit": commit,
         "branch": branch,
         "dirty": dirty,
         "links": links,
-        "linksExpected": 4,
+        "linksExpected": len(LINK_RELS),
         "tools": tools,
         "slip": "clean" if slip == "ok" else slip,
         "verdict": verdict,
@@ -1994,7 +1997,7 @@ def self_test() -> None:
         "tree": ("fail", "no repo"),
         "remote": ("fail", "no list"),
         "level": ("warn", "no ref"),
-        "links": ("fail", "0/4"),
+        "links": ("fail", "0/5"),
         "permissions": ("fail", "broken"),
         "hooks": ("fail", "0/8"),
         "scaffolds": ("fail", "0/4"),
@@ -2003,7 +2006,7 @@ def self_test() -> None:
         "symlinks": ("fail", "not installed"),
         "boot": ("fail", "missing"),
         "notes": ("ok", "off"),
-        "tools": ("fail", "0/4"),
+        "tools": ("fail", "0/5"),
         "tex": ("fail", "missing"),
         "lean": ("fail", "missing"),
         "signing": ("fail", "unset"),
@@ -2096,7 +2099,7 @@ def self_test() -> None:
             return None
 
         def finder(name: str) -> str | None:
-            if name in {"claude", "grok", "opencode", "cursor-agent", "latexmk", "lean"}:
+            if name in {"claude", "grok", "opencode", "cursor-agent", "agy", "latexmk", "lean"}:
                 return "yes"
             return None
 

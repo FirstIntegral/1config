@@ -26,4 +26,4 @@ When the user says **`continue_project <path>`** (example: `continue_project $HO
 8. Speak the status card, then wait. Do not invent state that is not in those files or in the fetch. Do not read the rest of the compact aloud.
 9. Treat `<path>` as the project root for the rest of the session (paths, git, session file updates) unless the user points elsewhere.
 
-Same trigger for all four tools (Grok, Claude Code, OpenCode, Cursor Code). No tool-specific continue step.
+Same trigger for all five tools (Grok, Claude Code, OpenCode, Cursor Code, Antigravity CLI). No tool-specific continue step.

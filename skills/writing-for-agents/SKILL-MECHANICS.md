@@ -23,4 +23,4 @@ When user-invoked skills multiply past what you can remember, that piled-up cogn
 
 ## 1config
 
-Do not set `disable-model-invocation`. Tracked skills stay model-invoked, with `name` and `description` only, so Claude, Grok, OpenCode, and Cursor Code share one file.
+Do not set `disable-model-invocation`. Tracked skills stay model-invoked, with `name` and `description` only, so Claude, Grok, OpenCode, Cursor Code, and Antigravity CLI share one file.

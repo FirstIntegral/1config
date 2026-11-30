@@ -30,7 +30,7 @@ Vitals is the checkout, not a diagram of it. Each tile is one check and one shor
 | Work tree | `git status` is clean. A dirty tree is a warn; click it for the uncommitted files |
 | Remote | `origin` is one of the lines in `BRAIN_REMOTE` |
 | Matches origin | local `HEAD` equals local `origin/main`. Ahead or behind is a warn. Diverged is a fault. No fetch |
-| Rules links | all three rules symlinks resolve to this `AGENTS.md` |
+| Rules links | all five rules symlinks resolve to this `AGENTS.md` |
 | Permissions | `permissions.json` parses, including `bash_without_prompt`. `local.json` may override that flag |
 | Hooks | the nine install and guard scripts are in `hooks/` |
 | Scaffolds | project template, paper template, its build script, and the Lean lakefile are present |
@@ -38,7 +38,7 @@ Vitals is the checkout, not a diagram of it. Each tile is one check and one shor
 | Memory guard | the installed cron script is present and the residue flag is absent |
 | Symlink guard | the installed cron script is present and the stray flag is absent |
 | Boot dashboard | the installed autostart `Exec` line points at this checkout's `launch.sh` |
-| Three tools | `claude`, `grok`, and `opencode` are on `PATH` |
+| Agent tools | `claude`, `grok`, `opencode`, `cursor-agent`, and `agy` are on `PATH` |
 | TeX | `latexmk` or `pdflatex` is on `PATH` |
 | Lean | `lean` is on `PATH`, or `~/.elan/bin/lean` exists |
 | Commit signing | global git config has signing on and a signing key is set. A `gpg.program` that still names the retired `gpg-git.sh` is a warn: run `setup.sh` |

@@ -6,14 +6,14 @@
 #   bash ~/.agents/uninstall.sh --yes --restore-configs
 #
 # Removed with --yes, and only when the thing is still ours:
-#   the four rules symlinks, the generated Cursor rule, the local-override rules,
-#   the Claude skill links, the two Claude hook entries, the guard and updater
+#   the five rules symlinks, the generated Cursor rule, the local-override rules,
+#   the Claude and Antigravity skill links, the two Claude hook entries, the guard and updater
 #   schedule (systemd user units or crontab lines), the installed script copies
 #   under ~/cron-jobs, the boot-dashboard autostart entry, the 1config command
 #   link, and git's gpg.program when it points at hooks/gpg-git.sh.
 #
 # Left in place, and named at the end, because a tool or a person may have
-# changed them since: the permission lists and modes in the three tool configs
+# changed them since: the permission lists and modes in the four tool configs
 # (--restore-configs puts back the oldest copy setup.sh saved, after saving the
 # current one; a config that did not exist before 1config is removed, and a
 # rules file that setup.sh replaced with a link is put back), the Grok memory and compat switches, the Omarchy bar plugin,
@@ -59,7 +59,7 @@ act() {
 echo "== 1config uninstall — $([ "$DO" = 1 ] && echo "removing" || echo "plan only, nothing changes (add --yes)") =="
 
 echo "[rules]"
-for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
+for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
   if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$CANON" ]; then
     act "$link (symlink to the canonical rules)" rm -f "$link"
   fi
@@ -70,12 +70,12 @@ if [ -f "$rule" ] && sed -n '2p' "$rule" | grep -q '^description: 1config global
 fi
 if [ -f "$AGENTS_HOME/hooks/local-rules.py" ] \
    && ! python3 "$AGENTS_HOME/hooks/local-rules.py" check --local-json "$AGENTS_HOME/.no-local-json" >/dev/null 2>&1; then
-  act "the 1config-local override rules in the four tools" \
+  act "the 1config-local override rules in the five tools" \
     python3 "$AGENTS_HOME/hooks/local-rules.py" apply --local-json "$AGENTS_HOME/.no-local-json"
 fi
 
-echo "[claude]"
-for dst in "$HOME"/.claude/skills/*; do
+echo "[claude, antigravity]"
+for dst in "$HOME"/.claude/skills/* "$HOME"/.gemini/config/skills/*; do
   [ -L "$dst" ] || continue
   case "$(readlink -f "$dst")" in
     "$AGENTS_HOME"/skills/*) act "$dst (skill link)" rm -f "$dst" ;;
@@ -195,7 +195,7 @@ restore_one() {
 }
 # A rules file that setup.sh replaced with a link comes back once the link is gone.
 # The saved name is the one hooks/link-rules.sh writes. Older runs saved the bare
-# basename; only CLAUDE.md is tried under it, because three paths share AGENTS.md.
+# basename; only CLAUDE.md is tried under it, because four paths share AGENTS.md.
 restore_rules() {
   local link="$1" rel src legacy=""
   rel="${link#"$HOME"/}"; rel="${rel#.}"
@@ -211,17 +211,19 @@ restore_rules() {
 }
 echo "[tool configs]"
 if [ "$RESTORE" = 1 ]; then
-  for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
+  for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
     restore_rules "$link"
   done
   restore_one "$HOME/.claude/settings.json" claude-settings.json claude-settings-perms.json claude-settings-heredoc.json
   restore_one "$HOME/.grok/config.toml" config.toml grok-config-perms.toml
   restore_one "$HOME/.config/opencode/opencode.jsonc" opencode-perms.jsonc
+  restore_one "$HOME/.gemini/antigravity-cli/settings.json" agy-settings.json
 else
   say "left as they are (re-run with --restore-configs to put back the oldest saved copies):"
   say "  ~/.claude/settings.json            permissions.allow / ask / deny and defaultMode"
   say "  ~/.grok/config.toml                [permission], [ui] permission_mode, [memory], [compat.claude]"
   say "  ~/.config/opencode/opencode.jsonc  permission.bash / edit / external_directory"
+  say "  ~/.gemini/antigravity-cli/settings.json  permissions, toolPermission, agentMode, allowNonWorkspaceAccess"
   say "  while they stay, these tools keep running Bash without a prompt if setup.sh turned that on."
 fi
 

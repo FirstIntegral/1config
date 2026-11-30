@@ -6,10 +6,11 @@ This is the ONE global rules file. It is symlinked to every tool's expected path
 - `~/.config/opencode/AGENTS.md` → this file
 - `~/.claude/CLAUDE.md` → this file
 - `~/.cursor/AGENTS.md` → this file (plus a generated user rule `~/.cursor/rules/1config.mdc`)
+- `~/.gemini/AGENTS.md` → this file (Antigravity CLI, `agy`)
 
-Edit here (or via any of those paths — same bytes). Applies to Grok, OpenCode, Claude Code, and Cursor Code alike.
+Edit here (or via any of those paths — same bytes). Applies to Grok, OpenCode, Claude Code, Cursor Code, and Antigravity CLI alike.
 
-Project-level: `<repo>/AGENTS.md` is the ONLY project rules file. Grok and OpenCode read it natively. Claude Code 2.1.277 and later also reads it, unless a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` sits in the project or a parent directory. `~/.claude/CLAUDE.md` is the user file and does not count. `hooks/load-project-agents.sh` prints the project file only when that native read will not happen (older Claude, instruction mode `claude-md` or `managed-only`, or one of those three files is present). **Never create a project CLAUDE.md** — it hides `AGENTS.md` from Claude's native reader.
+Project-level: `<repo>/AGENTS.md` is the ONLY project rules file. Grok, OpenCode, and Antigravity CLI read it natively. Claude Code 2.1.277 and later also reads it, unless a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` sits in the project or a parent directory. `~/.claude/CLAUDE.md` is the user file and does not count. `hooks/load-project-agents.sh` prints the project file only when that native read will not happen (older Claude, instruction mode `claude-md` or `managed-only`, or one of those three files is present). **Never create a project CLAUDE.md** — it hides `AGENTS.md` from Claude's native reader.
 
 ---
 
@@ -73,22 +74,22 @@ A comment that praises our work, offers help, or offers us credit gets a draft i
 ## Permission policy
 
 - The policy is `~/.agents/permissions.json`. Change a rule there, then run `bash ~/.agents/setup.sh`.
-- Never hand-edit a tool's own copy (`~/.claude/settings.json`, `[permission]` in `~/.grok/config.toml`, `permission.bash` in `opencode.jsonc`).
+- Never hand-edit a tool's own copy (`~/.claude/settings.json`, `[permission]` in `~/.grok/config.toml`, `permission.bash` in `opencode.jsonc`, `permissions` in `~/.gemini/antigravity-cli/settings.json`).
 - Autonomy skips prompts. It does not skip the red lines above. Detail: `~/.agents/playbooks/permissions.md`.
 
 ---
 
 ## Tool parity — HARD RULE
 
-**Claude Code, Grok, OpenCode, and Cursor Code must behave the same.** Same rules, same memory, same triggers, same allowlist. A feature that works in one tool and not the others is a bug, not a milestone.
+**Claude Code, Grok, OpenCode, Cursor Code, and Antigravity CLI must behave the same.** Same rules, same memory, same triggers, same allowlist. A feature that works in one tool and not the others is a bug, not a milestone.
 
 Whenever anything is added to or changed in this setup:
 
-1. **Land it in all four, in the same turn.** Canonical source stays single (`~/.agents/…`); `setup.sh` fans it out per tool. Never write a per-tool copy by hand.
-2. **If a tool has no native mechanism**, implement the closest equivalent (hook, config key, translated rule syntax) and record what differs — SETUP.md §4, one line. "Claude-only" is acceptable ONLY when the other three physically cannot do it, and only when written down.
-3. **`setup.sh` installs it for all four; `verify.sh` checks all four.** A feature with no verify check does not count as installed.
-4. **Rules live in the canonical `AGENTS.md`, and a trigger's body in `~/.agents/playbooks/`** (all four read `AGENTS.md` via the symlinks and a playbook by its path), never in a tool-specific file — so every trigger (`create_project`, `continue_project`, `checkpoint_project`, `writepaper_project`, `explain_thing`, `global_brain_update`, caveman mode, memory policy, herd boards, kept out) fires identically everywhere.
-5. Same for memory: shared markdown only, identical for all four (Memory policy, below). Tool-internal stores stay disabled everywhere.
+1. **Land it in all five, in the same turn.** Canonical source stays single (`~/.agents/…`); `setup.sh` fans it out per tool. Never write a per-tool copy by hand.
+2. **If a tool has no native mechanism**, implement the closest equivalent (hook, config key, translated rule syntax) and record what differs — SETUP.md §4, one line. "Claude-only" is acceptable ONLY when the other four physically cannot do it, and only when written down.
+3. **`setup.sh` installs it for all five; `verify.sh` checks all five.** A feature with no verify check does not count as installed.
+4. **Rules live in the canonical `AGENTS.md`, and a trigger's body in `~/.agents/playbooks/`** (all five read `AGENTS.md` via the symlinks and a playbook by its path), never in a tool-specific file — so every trigger (`create_project`, `continue_project`, `checkpoint_project`, `writepaper_project`, `explain_thing`, `global_brain_update`, caveman mode, memory policy, herd boards, kept out) fires identically everywhere.
+5. Same for memory: shared markdown only, identical for all five (Memory policy, below). Tool-internal stores stay disabled everywhere.
 
 ---
 
@@ -150,7 +151,7 @@ From DietrichGebert/ponytail (MIT, Copyright (c) 2026 DietrichGebert). Levels, `
 
 These three stay out.
 
-- Do not split voice, user, or identity into `SOUL.md`, `USER.md`, or `IDENTITY.md`. The four tools load this file. Caveman mode is the voice.
+- Do not split voice, user, or identity into `SOUL.md`, `USER.md`, or `IDENTITY.md`. The five tools load this file. Caveman mode is the voice.
 - Do not add an agent-readable daily diary. `session_compact.md` is the handoff. Do not create `session_transcript.md`.
 - Do not add a personal heartbeat (mail, calendar, or a ping after hours of silence). Heartbeat here is machine health and job staleness.
 
@@ -250,7 +251,8 @@ Do not create `session_transcript.md`. Do not append to it. `notes-sync.sh` does
   - Grok: `[memory] enabled = false` in `~/.grok/config.toml`. Do **not** recreate `~/.grok/memory/`. If it reappears, ignore it; guards delete it (after archive).
   - Claude: every `~/.claude/projects/*/memory/` holds only a DISABLED stub `MEMORY.md` (no topic files). Do **not** write memories there. Do **not** use Claude's `#` memory shortcut (it would create project `CLAUDE.md` / feed auto-memory — both forbidden).
   - OpenCode: no separate memory store; uses AGENTS.md only.
+  - Antigravity CLI: its only global rules file is this one. `/learn` writes others (`GEMINI.md`, `~/.gemini/config/rules/`), so put the fact in this file instead. `verify.sh` fails on a second one.
 - When asked to "remember" something: global fact → this file; project fact → that project's files. Same turn, no exceptions.
 - Keep this file LEAN — it loads into every session. Cross-project rules only; project specifics never belong here. A body that only one trigger needs goes in a playbook, with one row in the table.
 - Keyed facts in `docs/DECISIONS.md` use a `**Policy:**` line. One active value per key. A replaced value keeps a `superseded-by` line whose text is the heading that holds the live value. `verify.sh` fails on a second active value.
-- Symlinked paths (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md`) all write to this file.
+- Symlinked paths (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md`, `~/.gemini/AGENTS.md`) all write to this file.

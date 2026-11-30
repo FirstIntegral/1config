@@ -1,5 +1,16 @@
 # Brain decisions
 
+## 2026-11-30 — Antigravity CLI is the fifth tool
+
+**Policy:** antigravity_rules=one-link-no-second-global-file
+**Policy:** antigravity_exact_allow=not-written
+
+**Decision:** Antigravity CLI (`agy`, 1.5.20) reads the canonical rules through a fifth symlink, `~/.gemini/AGENTS.md`. The guard, `link-rules.sh`, `uninstall.sh`, the dashboard, and the vitals count five links. `setup.sh` step `1b` links the tracked skills into `~/.gemini/config/skills/`, step `5f` writes the local override to `~/.gemini/config/rules/1config-local.md` with `trigger: always_on`, and the new step `5g` runs `hooks/agy-config.py`, which replaces `permissions.allow / ask / deny` in `~/.gemini/antigravity-cli/settings.json` and sets `toolPermission`, `agentMode`, and `allowNonWorkspaceAccess`. `Bash(X *)` becomes `command(X)`. An exact allow rule is not written. `verify.sh` fails on any other global rules file under `~/.gemini/`. `SETUP.md` §4 holds the detail.
+
+**Why:** The owner installed the CLI on 2026-11-30 and asked that it work only with this repo, like Claude and Grok. Antigravity adds every global rules file it finds to the prompt, and its `/learn` command writes such files, so one link is not enough: a second file has to be a failure. Its shell rules match as a prefix and it has no exact match, so `Bash(git branch)` copied as `command(git branch)` would allow `git branch -D`; an exact ask or deny rule copied the same way only prompts or blocks more. `agentMode` is `accept-edits` and never the CLI's default `auto`, because `auto` runs commands in a sandbox with no network and decides by itself which ones may leave it, which no other tool here does. One script holds the translation, and `verify.sh` calls the same script, as with `effective-perms.py`. The 24,000-byte cap on `AGENTS.md` was a budget; it is now also the size at which Antigravity truncates a rules file, so it cannot be raised.
+
+**Rejected:** A generated copy of the rules, as for Cursor: the CLI follows the link (probe on 2026-11-30: one block, `RULE[user_global]`). A second link at `~/.gemini/GEMINI.md`: one file is enough, and that name belongs to Gemini CLI. `~/.gemini/config/skills.json` pointing at `~/.agents/skills`: it would list machine-local skills too. Widening exact allow rules to prefixes. Keeping "always allow" answers the CLI writes into the same lists: the lists are generated, as in the other tools. A guard that deletes a second rules file: a person wrote it or approved it, so it waits for a person, like a stray. Not fixed: a session started in `$HOME` or in `~/.agents` loads the rules twice, because the CLI reads `.agents/AGENTS.md` in the start folder and does not dedupe it against the global link. Not checked: the Antigravity App and IDE, a usage ledger for the spend page, and the shared rule lists in `~/.gemini/config/config.json`.
+
 ## 2026-11-24 — continue speaks every Since last time change
 
 **Policy:** status_card=how-left-replies-since-full

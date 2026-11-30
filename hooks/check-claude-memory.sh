@@ -327,7 +327,7 @@ if [ "$packets_written" -gt 0 ] && [ -f "$packet_dir/PACKET.md" ]; then
     echo
     echo "Updated: $TS"
     echo
-    echo "AI tools (**all four**): on **session start** and **\`continue_project\`**, if this"
+    echo "AI tools (**all five**): on **session start** and **\`continue_project\`**, if this"
     echo "file lists unprocessed packets (or \`$FLAG\` exists):"
     echo
     echo "1. Read each packet under \`~/.agents/backups/claude-residue/\` listed below."

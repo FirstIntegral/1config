@@ -14,7 +14,7 @@ When the user says **`checkpoint_project`** (done for the day — leave and resu
 6. **Commit and push** (see below). Half-finished work is expected and fine — the point is that the machine is not the only copy.
 7. Speak the status card. Then one line: `Checkpoint saved — next step: <item 1>`, plus the pushed commit hash (or one line saying why nothing was pushed).
 
-Same for all four tools. Formalizes the existing "End of session / milestone" rule as an explicit trigger.
+Same for all five tools. Formalizes the existing "End of session / milestone" rule as an explicit trigger.
 
 ### Step 6 in detail — run the script, do not hand-roll git
 

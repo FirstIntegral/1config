@@ -715,7 +715,7 @@ Panel {
               Stat {
                 value: root.pad2(root.brain.links)
                 label: "links"
-                hot: root.ready && Number(root.brain.links) < Number(root.brain.linksExpected || 4)
+                hot: root.ready && Number(root.brain.links) < Number(root.brain.linksExpected || 5)
                 family: root.monoFamily
                 tone: root.contentForeground
               }

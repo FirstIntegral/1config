@@ -3,7 +3,7 @@
 #
 #   bash hooks/config-test.sh
 #
-# hooks/grok-config.py and hooks/local-rules.py run on scratch files, and each
+# hooks/grok-config.py, hooks/agy-config.py, and hooks/local-rules.py run on scratch files, and each
 # result is read back through a parser. Until 2026-11-21 step 2 of setup.sh
 # edited config.toml inline and wrote invalid TOML for the header, dotted-key,
 # and inline-table cases below. One line per case: `ok <what>` or
@@ -107,6 +107,94 @@ else
   fail "grok config: --check passed a [permission] key that stops setup midway (exit $rc)"
 fi
 
+# --- agy-config.py: the policy in Antigravity's words ----------------------------
+# Antigravity matches a shell rule as a prefix and has no exact match. An exact
+# allow rule must not turn into a prefix allow. An exact ask or deny rule may.
+agy_policy() {
+  # agy_policy FILE BASH_ON EDIT_ON
+  cat > "$1" <<EOF
+{"defaults": {"bash_without_prompt": $2, "edit_without_prompt": $3},
+ "permissions": {
+  "allow": ["Bash(git status *)", "Bash(git branch)", "Bash(lean)", "Bash(lean *)", "Bash(env)", "Skill(tdd)", "Bash(*)"],
+  "ask": ["Bash(git push)", "Bash(git push *)"],
+  "deny": ["Bash(rm -rf /)", "Bash(sudo rm *)", "Bash(mkfs*)", "Bash(dd if=* of=/dev/*)"]}}
+EOF
+}
+agy_get() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(eval(sys.argv[2], {"d": d})))' "$1" "$2" 2>/dev/null; }
+agy_policy "$T/agy-off.json" false true
+agy_policy "$T/agy-on.json" true true
+agy_policy "$T/agy-none.json" false false
+f="$T/agy-settings.json"
+printf '{\n  "trustedWorkspaces": ["/w"],\n  "permissions": {"allow": ["command(curl)", "read_url(example.org)"]}\n}\n' > "$f"
+rc=0; python3 "$HOOKS/agy-config.py" apply "$f" --perms "$T/agy-off.json" >/dev/null 2>"$T/err" || rc=$?
+if [ "$rc" -eq 0 ] \
+   && [ "$(agy_get "$f" 'd["permissions"]["allow"]')" = '["command(git status)", "command(lean)"]' ] \
+   && [ "$(agy_get "$f" 'd["permissions"]["ask"]')" = '["command(git push)"]' ] \
+   && [ "$(agy_get "$f" 'd["permissions"]["deny"]')" = '["command(rm -rf /)", "command(sudo rm)", "command(regex:mkfs.*)", "command(regex:dd if=.* of=/dev/.*)"]' ]; then
+  pass "antigravity: Bash(X *) becomes command(X), a * inside a word becomes a regex rule, and a rule not in the policy is dropped"
+else
+  fail "antigravity: the translated rules are wrong (exit $rc: $(head -c 200 "$T/err"))"
+fi
+if ! agy_get "$f" 'd["permissions"]["allow"]' | has -e 'git branch' -e 'command(env)' -e 'Skill' -e 'command(\*)'; then
+  pass "antigravity: an exact allow rule, a Skill rule, and Bash(*) are not written (a prefix would allow more)"
+else
+  fail "antigravity: an exact allow rule was widened into a prefix allow"
+fi
+if [ "$(agy_get "$f" '[d["toolPermission"], d["agentMode"], d["allowNonWorkspaceAccess"], d["trustedWorkspaces"]]')" = '["request-review", "accept-edits", false, ["/w"]]' ]; then
+  pass "antigravity: Bash autonomy off asks for review, edits stay prompt-free, and the other keys are kept"
+else
+  fail "antigravity: the modes for Bash autonomy off are wrong, or another key was lost"
+fi
+cp "$f" "$T/agy.before"
+rc=0; python3 "$HOOKS/agy-config.py" apply "$f" --perms "$T/agy-off.json" >/dev/null 2>&1 || rc=$?
+c_rc=0; python3 "$HOOKS/agy-config.py" check "$f" --perms "$T/agy-off.json" >"$T/agy.check" 2>&1 || c_rc=$?
+if [ "$rc" -eq 0 ] && cmp -s "$f" "$T/agy.before" && [ "$c_rc" -eq 0 ] && ! grep -q -e MISS "$T/agy.check"; then
+  pass "antigravity: a second apply changes nothing, and check agrees"
+else
+  fail "antigravity: apply is not idempotent, or check reports drift on its own output (apply $rc, check $c_rc)"
+fi
+rc=0; python3 "$HOOKS/agy-config.py" apply "$f" --perms "$T/agy-on.json" >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 0 ] \
+   && [ "$(agy_get "$f" '[d["toolPermission"], d["agentMode"], d["allowNonWorkspaceAccess"], d["permissions"]["ask"]]')" = '["always-proceed", "accept-edits", true, []]' ] \
+   && [ "$(agy_get "$f" 'len(d["permissions"]["deny"])')" = 4 ]; then
+  pass "antigravity: Bash autonomy on is always-proceed with no ask rule, and deny stays"
+else
+  fail "antigravity: the modes for Bash autonomy on are wrong, or an ask rule survived (exit $rc)"
+fi
+c_rc=0; python3 "$HOOKS/agy-config.py" check "$f" --perms "$T/agy-off.json" >"$T/agy.check" 2>&1 || c_rc=$?
+if [ "$c_rc" -eq 1 ] && grep -q '^MISS	antigravity	' "$T/agy.check" && grep -q '^MODEMISS	antigravity-toolPermission	' "$T/agy.check"; then
+  pass "antigravity: check names a drifted list and a drifted mode (exit 1)"
+else
+  fail "antigravity: check passed a file that does not match the policy (exit $c_rc)"
+fi
+# The CLI saves only values that differ from its defaults. A missing key is its default.
+printf '{"agentMode": "", "permissions": {"allow": ["command(git status)", "command(lean)"], "ask": ["command(git push)"], "deny": ["command(rm -rf /)", "command(sudo rm)", "command(regex:mkfs.*)", "command(regex:dd if=.* of=/dev/.*)"]}}\n' > "$f"
+c_rc=0; python3 "$HOOKS/agy-config.py" check "$f" --perms "$T/agy-none.json" >/dev/null 2>&1 || c_rc=$?
+printf '{"permissions": {}}\n' > "$T/agy-auto.json"
+a_rc=0; python3 "$HOOKS/agy-config.py" check "$T/agy-auto.json" --perms "$T/agy-none.json" >"$T/agy.check" 2>&1 || a_rc=$?
+if [ "$c_rc" -eq 0 ] && [ "$a_rc" -eq 1 ] && grep -q '^MODEMISS	antigravity-agentMode	"auto"' "$T/agy.check"; then
+  pass "antigravity: a key the CLI left out counts as its default (request-review passes, the auto mode does not)"
+else
+  fail "antigravity: a missing key was not read as the CLI default (check $c_rc, auto $a_rc)"
+fi
+f="$T/agy-new/settings.json"
+rc=0; python3 "$HOOKS/agy-config.py" apply "$f" --perms "$T/agy-on.json" >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 0 ] && [ "$(stat -c %a "$f" 2>/dev/null)" = 600 ] && [ "$(agy_get "$f" 'd["toolPermission"]')" = '"always-proceed"' ]; then
+  pass "antigravity: a settings.json that does not exist yet is created private (0600)"
+else
+  fail "antigravity: a new settings.json was not created, or is readable by others (exit $rc)"
+fi
+f="$T/agy-broken.json"
+printf '{"permissions": \n' > "$f"
+cp "$f" "$T/agy-broken.before"
+rc=0; python3 "$HOOKS/agy-config.py" apply "$f" --perms "$T/agy-on.json" >/dev/null 2>"$T/err" || rc=$?
+p_rc=0; python3 "$HOOKS/agy-config.py" parse "$f" >/dev/null 2>&1 || p_rc=$?
+if [ "$rc" -eq 1 ] && [ "$p_rc" -eq 1 ] && cmp -s "$f" "$T/agy-broken.before" && grep -q 'not valid JSON' "$T/err"; then
+  pass "antigravity: a settings.json that does not parse is left alone (exit 1), and parse says so first"
+else
+  fail "antigravity: a settings.json that does not parse was rewritten (apply $rc, parse $p_rc)"
+fi
+
 # --- local-rules.py -------------------------------------------------------------
 lr_home() {
   local h
@@ -134,6 +222,16 @@ h="$(lr_home)"
 printf '{ "caveman": "full" }\n' > "$h/.agents/local.json"
 rc=0; python3 "$HOOKS/local-rules.py" apply --home "$h" >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 0 ] && pass "caveman full, the default, is accepted" || fail "caveman full was refused (exit $rc)"
+# Antigravity drops a file under rules/ that has no valid trigger, and says nothing.
+h="$(lr_home)"
+printf '{ "caveman": "lite" }\n' > "$h/.agents/local.json"
+rc=0; python3 "$HOOKS/local-rules.py" apply --home "$h" >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 0 ] && [ "$(sed -n '1,2p' "$h/.gemini/config/rules/1config-local.md" 2>/dev/null)" = $'---\ntrigger: always_on' ] \
+   && grep -q 'Caveman level on this machine: \*\*lite\*\*' "$h/.gemini/config/rules/1config-local.md"; then
+  pass "the Antigravity local rule starts with trigger: always_on"
+else
+  fail "the Antigravity local rule is missing, or has no always_on trigger (exit $rc)"
+fi
 
 # The rewrite of opencode.jsonc drops comments. The file as it was goes to the backup first.
 h="$(lr_home)"

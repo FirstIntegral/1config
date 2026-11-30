@@ -109,12 +109,17 @@ if [ "$fork_hint" = 0 ] && git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null 
   esac
 fi
 
-# setup.sh edits two files it does not own in a way that can fail: Grok's
-# config.toml (three switches, then the permission table) and local.json.
-# Both are asked now, so a file setup cannot edit stops it before the first write.
+# setup.sh edits three files it does not own in a way that can fail: Grok's
+# config.toml (three switches, then the permission table), Antigravity's
+# settings.json (the permission lists and modes), and local.json.
+# All are asked now, so a file setup cannot edit stops it before the first write.
 if [ -f "$HOME/.grok/config.toml" ] && [ -f "$ROOT/hooks/grok-config.py" ]; then
   why="$(python3 "$ROOT/hooks/grok-config.py" switches "$HOME/.grok/config.toml" --check 2>&1)" \
     || miss "setup.sh cannot edit ~/.grok/config.toml safely" "${why#grok-config: }"
+fi
+if [ -f "$HOME/.gemini/antigravity-cli/settings.json" ] && [ -f "$ROOT/hooks/agy-config.py" ]; then
+  why="$(python3 "$ROOT/hooks/agy-config.py" parse "$HOME/.gemini/antigravity-cli/settings.json" 2>&1)" \
+    || miss "setup.sh cannot edit ~/.gemini/antigravity-cli/settings.json safely" "${why#agy-config: }"
 fi
 if [ -f "$ROOT/local.json" ] && [ -f "$ROOT/hooks/local-rules.py" ]; then
   _lr_rc=0

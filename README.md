@@ -1,14 +1,14 @@
 # 1config
 
 <p align="center">
-  <img src="logo.svg" width="220" alt="1config. One circle, four tools, one machine.">
+  <img src="logo.svg" width="220" alt="1config. One circle, five tools, one machine.">
 </p>
 
-Canonical AI-terminal brain for **Claude Code**, **Grok**, **OpenCode**, and **Cursor Code**. One rules file, one permission policy, one setup script. Lives at `~/.agents/`. Also called the global brain. The trigger `global_brain_update` edits this repo.
+Canonical AI-terminal brain for **Claude Code**, **Grok**, **OpenCode**, **Cursor Code**, and **Antigravity CLI**. One rules file, one permission policy, one setup script. Lives at `~/.agents/`. Also called the global brain. The trigger `global_brain_update` edits this repo.
 
 License: [MIT](LICENSE). Use it, including commercially. Keep the copyright notice: Brusk Kawa Abdalla and `github:FirstIntegral/1config`. That notice is the credit.
 
-This file is the human report. The machine spec is [`SETUP.md`](SETUP.md). Runtime rules the four tools load every session are [`AGENTS.md`](AGENTS.md). Opinionated choices and *why* are [`docs/DECISIONS.md`](docs/DECISIONS.md). What the guards cover, what they do not, and how to report a hole are in [`SECURITY.md`](SECURITY.md). Read it before you install: by default the agents run shell commands without asking.
+This file is the human report. The machine spec is [`SETUP.md`](SETUP.md). Runtime rules the five tools load every session are [`AGENTS.md`](AGENTS.md). Opinionated choices and *why* are [`docs/DECISIONS.md`](docs/DECISIONS.md). What the guards cover, what they do not, and how to report a hole are in [`SECURITY.md`](SECURITY.md). Read it before you install: by default the agents run shell commands without asking.
 
 ## Supported systems
 
@@ -66,7 +66,7 @@ A second machine of yours skips step 4: clone your fork, do steps 2 and 3 with t
 
 `setup.sh` stops at its preflight, before any write, when signing is not set up, when origin is not in `BRAIN_REMOTE`, or when the newest commit has a signature this machine cannot check. Each line names the command that fixes it.
 
-Install the four CLIs (grok, claude, opencode, cursor-agent) however you usually do. `setup.sh` does **not** download them; the boot updater only upgrades grok, claude, and opencode bins that already exist outside mise.
+Install the five CLIs (grok, claude, opencode, cursor-agent, agy) however you usually do. `setup.sh` does **not** download them; the boot updater only upgrades grok, claude, and opencode bins that already exist outside mise.
 
 `verify.sh` ending `== PASS (warnings=0) ==` means the brain is installed. A key with a passphrase shows a signing warn on the boot dashboard until the store script in step 6 has run.
 
@@ -118,7 +118,7 @@ bash ~/.agents/uninstall.sh --yes    # remove it
 
 `setup.sh` links `bin/1config` into `~/.local/bin`. Each command is a thin call to a script in this repo, and the agents keep calling those scripts by path.
 
-`uninstall.sh` removes the rules links, the generated rules, the two Claude hooks, the schedule, the installed script copies, the autostart entry, the `1config` link, and git's `gpg.program`. Each one goes only while it is still what `setup.sh` put there. The permission lists and modes in the three tool configs stay, so a tool keeps running Bash without a prompt until you add `--restore-configs`, which puts back the oldest copies `setup.sh` saved. A tool config that did not exist before the first `setup.sh` is removed again (saved first), so a fresh machine does not keep the autonomy mode. A rules file of your own that `setup.sh` replaced with a link is put back. This checkout, the notes clone, and the keyring stay.
+`uninstall.sh` removes the rules links, the generated rules, the two Claude hooks, the schedule, the installed script copies, the autostart entry, the `1config` link, and git's `gpg.program`. Each one goes only while it is still what `setup.sh` put there. The permission lists and modes in the four tool configs stay, so a tool keeps running Bash without a prompt until you add `--restore-configs`, which puts back the oldest copies `setup.sh` saved. A tool config that did not exist before the first `setup.sh` is removed again (saved first), so a fresh machine does not keep the autonomy mode. A rules file of your own that `setup.sh` replaced with a link is put back. This checkout, the notes clone, and the keyring stay.
 
 ## Opinionated defaults — read before you fork
 
@@ -127,7 +127,7 @@ These are **this repo's** choices. Other people often want the opposite. They ar
 | Default | Value here | Why | Flip |
 |---------|------------|-----|------|
 | **`bash_without_prompt`** | **`true`** | Opinionated. A fresh clone gets full Bash autonomy. Generic `git push` does not prompt. Red lines still wait for a yes. | Copy `local.json.example` to gitignored `local.json` (`false`), then `bash ~/.agents/setup.sh`. |
-| **`edit_without_prompt`** | `true` | File writes should not stop a session. | Same file, `"edit_without_prompt": false`. While Bash autonomy is on, that reaches OpenCode only: Claude and Grok autonomy already covers edits. Turn both off to get edit prompts in all three. Write `true` or `false` without quotes; `setup.sh` stops on a quoted value. |
+| **`edit_without_prompt`** | `true` | File writes should not stop a session. | Same file, `"edit_without_prompt": false`. While Bash autonomy is on, that reaches OpenCode only: Claude, Grok, and Antigravity autonomy already covers edits. Turn both off to get edit prompts in all four. Write `true` or `false` without quotes; `setup.sh` stops on a quoted value. |
 | GPG commit signing | Required, never `--no-gpg-sign` | Attribution is cryptographic. | Don't. If you must unsigned history, this is the wrong brain. |
 | No AI co-author lines | Hard rule | Commits/PRs attributed to the user only. | Don't. |
 | Caveman mode | **Always on (full)** | Terse prose. The direction of this repo. | `stop caveman` for one session. Durable opt-out: `local.json` key `caveman` set to `off`. |
@@ -156,8 +156,8 @@ Run `bash ~/.agents/setup.sh --dry-run` first: it prints all of this for your ma
 
 | What you had | What happens | Saved as |
 |--------------|--------------|----------|
-| Your own `~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md` | Replaced by a link to this repo's `AGENTS.md`. | `rules-claude-CLAUDE.md`, `rules-grok-AGENTS.md`, `rules-config-opencode-AGENTS.md`, `rules-cursor-AGENTS.md` |
-| Permission lists in Claude Code, Grok, and OpenCode, **including your own deny rules** | Replaced by the lists in `permissions.json`. Your rules do not survive; add them to `permissions.json` in your fork. Comments in `opencode.jsonc` are dropped. | `claude-settings*.json`, `grok-config-perms.toml`, `opencode-perms.jsonc` |
+| Your own `~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md`, `~/.gemini/AGENTS.md` | Replaced by a link to this repo's `AGENTS.md`. | `rules-claude-CLAUDE.md`, `rules-grok-AGENTS.md`, `rules-config-opencode-AGENTS.md`, `rules-cursor-AGENTS.md`, `rules-gemini-AGENTS.md` |
+| Permission lists in Claude Code, Grok, OpenCode, and Antigravity CLI, **including your own deny rules and "always allow" grants** | Replaced by the lists in `permissions.json`. Your rules do not survive; add them to `permissions.json` in your fork. Comments in `opencode.jsonc` are dropped. | `claude-settings*.json`, `grok-config-perms.toml`, `opencode-perms.jsonc`, `agy-settings.json` |
 | Claude auto-memory under `~/.claude/projects/*/memory/` | Each directory is emptied down to a short "disabled" stub, after its copy in the backup compares equal. A `memory` that is a symlink is replaced by a real directory; the folder it pointed at is not touched. A daily guard does the same to anything that reappears. | `claude-memory-<project>/` |
 | `~/.grok/memory/` | Deleted after its copy in the backup compares equal, and Grok memory is switched off. | `grok-memory/` |
 | Login | A status terminal opens at graphical login. Scheduled guards and a tool updater run daily. At login the checkout fast-forwards to signed commits on the remote in `BRAIN_REMOTE` and installs them. | removed by `uninstall.sh` |
@@ -186,7 +186,7 @@ Run `bash ~/.agents/setup.sh --dry-run` first: it prints all of this for your ma
 | `NOTES_REMOTE` | URL of the private machine-notes repo. |
 | `fork-parents.txt` | Forks we contribute back to: `ourOwner/repo parentOwner/repo`. May be empty. |
 | `local.json.example` | Opt-out only. Copy to gitignored `local.json` to leave autonomy or caveman. Every key in it changes what `setup.sh` writes; `verify.sh` runs that as a test. |
-| `permissions.json` | One policy, fanned out to Claude, Grok, and OpenCode. Cursor Code autonomy is per-invocation (`--force`/`--sandbox`). `bash_without_prompt` is true. |
+| `permissions.json` | One policy, fanned out to Claude, Grok, OpenCode, and Antigravity CLI. Cursor Code autonomy is per-invocation (`--force`/`--sandbox`). `bash_without_prompt` is true. |
 | `setup.sh` / `verify.sh` / `sync.sh` | Install, check, signed push. `setup.sh --dry-run` previews. `verify.sh --repo` checks only what a clone carries. |
 | `uninstall.sh` | Removes what `setup.sh` installed. A plan by default; `--yes` acts. |
 | `bin/1config` | One entrypoint for the scripts. Linked into `~/.local/bin`. |

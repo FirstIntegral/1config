@@ -4,7 +4,7 @@
     python3 ~/.agents/hooks/local-rules.py apply    # setup.sh runs this
     python3 ~/.agents/hooks/local-rules.py check    # verify.sh runs this
 
-The canonical AGENTS.md is a tracked file that all four tools load through a
+The canonical AGENTS.md is a tracked file that all five tools load through a
 symlink, so it cannot carry a per-machine value. local.json can. This script
 turns the `caveman` key (off, lite, or ultra) into one small generated rule per
 tool, in the place that tool always loads:
@@ -13,8 +13,9 @@ tool, in the place that tool always loads:
     Grok          ~/.grok/rules/1config-local.md
     Cursor Code   ~/.cursor/rules/1config-local.mdc      (alwaysApply)
     OpenCode      ~/.config/opencode/1config-local.md    (listed in "instructions")
+    Antigravity   ~/.gemini/config/rules/1config-local.md  (trigger: always_on)
 
-No `caveman` key, the value `full`, or no local.json at all removes those four
+No `caveman` key, the value `full`, or no local.json at all removes those five
 again. `check` exits 1 when what is installed differs from what local.json asks
 for. A local.json that is not a JSON object, or a `caveman` value that is not
 off, lite, full, or ultra, is exit 2: a typo must not read as "no override".
@@ -57,6 +58,16 @@ def cursor_body(level):
         "---\n"
         "description: 1config local override (generated — edit ~/.agents/local.json)\n"
         "alwaysApply: true\n"
+        "---\n\n" + body(level)
+    )
+
+
+def antigravity_body(level):
+    # A file under rules/ with no valid trigger is dropped without a word.
+    return (
+        "---\n"
+        "trigger: always_on\n"
+        "description: 1config local override (generated — edit ~/.agents/local.json)\n"
         "---\n\n" + body(level)
     )
 
@@ -131,6 +142,7 @@ def targets(home):
         "grok": (home / ".grok/rules/1config-local.md", body),
         "cursor": (home / ".cursor/rules/1config-local.mdc", cursor_body),
         "opencode": (home / ".config/opencode/1config-local.md", body),
+        "antigravity": (home / ".gemini/config/rules/1config-local.md", antigravity_body),
     }
 
 
