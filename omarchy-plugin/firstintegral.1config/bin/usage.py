@@ -1120,14 +1120,14 @@ def bar_summary(agents: list[dict]) -> dict:
     return {"label": label, "alarm": alarm, "todayTokens": today, "lines": lines}
 
 
-# The five CLIs the rules file is linked into. `agy` is the Antigravity CLI.
+# The five CLIs that load the rules file. `agy` is the Antigravity CLI: it has no
+# link in LINK_RELS, because it reads the file through its rules manifest.
 AGENT_TOOLS = ("claude", "grok", "opencode", "cursor-agent", "agy")
 LINK_RELS = (
     Path(".claude/CLAUDE.md"),
     Path(".grok/AGENTS.md"),
     Path(".config/opencode/AGENTS.md"),
     Path(".cursor/AGENTS.md"),
-    Path(".gemini/AGENTS.md"),
 )
 
 
@@ -1997,7 +1997,7 @@ def self_test() -> None:
         "tree": ("fail", "no repo"),
         "remote": ("fail", "no list"),
         "level": ("warn", "no ref"),
-        "links": ("fail", "0/5"),
+        "links": ("fail", "0/4"),
         "permissions": ("fail", "broken"),
         "hooks": ("fail", "0/8"),
         "scaffolds": ("fail", "0/4"),

@@ -6,7 +6,7 @@ This is the ONE global rules file. It is symlinked to every tool's expected path
 - `~/.config/opencode/AGENTS.md` → this file
 - `~/.claude/CLAUDE.md` → this file
 - `~/.cursor/AGENTS.md` → this file (plus a generated user rule `~/.cursor/rules/1config.mdc`)
-- `~/.gemini/AGENTS.md` → this file (Antigravity CLI, `agy`)
+- `~/.gemini/config/rules.json` → names this file by path (Antigravity CLI, `agy`; a manifest entry, not a link)
 
 Edit here (or via any of those paths — same bytes). Applies to Grok, OpenCode, Claude Code, Cursor Code, and Antigravity CLI alike.
 
@@ -88,7 +88,7 @@ Whenever anything is added to or changed in this setup:
 1. **Land it in all five, in the same turn.** Canonical source stays single (`~/.agents/…`); `setup.sh` fans it out per tool. Never write a per-tool copy by hand.
 2. **If a tool has no native mechanism**, implement the closest equivalent (hook, config key, translated rule syntax) and record what differs — SETUP.md §4, one line. "Claude-only" is acceptable ONLY when the other four physically cannot do it, and only when written down.
 3. **`setup.sh` installs it for all five; `verify.sh` checks all five.** A feature with no verify check does not count as installed.
-4. **Rules live in the canonical `AGENTS.md`, and a trigger's body in `~/.agents/playbooks/`** (all five read `AGENTS.md` via the symlinks and a playbook by its path), never in a tool-specific file — so every trigger (`create_project`, `continue_project`, `checkpoint_project`, `writepaper_project`, `explain_thing`, `global_brain_update`, caveman mode, memory policy, herd boards, kept out) fires identically everywhere.
+4. **Rules live in the canonical `AGENTS.md`, and a trigger's body in `~/.agents/playbooks/`** (all five read `AGENTS.md` via the symlinks or the manifest, and a playbook by its path), never in a tool-specific file — so every trigger (`create_project`, `continue_project`, `checkpoint_project`, `writepaper_project`, `explain_thing`, `global_brain_update`, caveman mode, memory policy, herd boards, kept out) fires identically everywhere.
 5. Same for memory: shared markdown only, identical for all five (Memory policy, below). Tool-internal stores stay disabled everywhere.
 
 ---
@@ -251,8 +251,8 @@ Do not create `session_transcript.md`. Do not append to it. `notes-sync.sh` does
   - Grok: `[memory] enabled = false` in `~/.grok/config.toml`. Do **not** recreate `~/.grok/memory/`. If it reappears, ignore it; guards delete it (after archive).
   - Claude: every `~/.claude/projects/*/memory/` holds only a DISABLED stub `MEMORY.md` (no topic files). Do **not** write memories there. Do **not** use Claude's `#` memory shortcut (it would create project `CLAUDE.md` / feed auto-memory — both forbidden).
   - OpenCode: no separate memory store; uses AGENTS.md only.
-  - Antigravity CLI: its only global rules file is this one. `/learn` writes others (`GEMINI.md`, `~/.gemini/config/rules/`), so put the fact in this file instead. `verify.sh` fails on a second one.
+  - Antigravity CLI: its only global rules are this file. `/learn` writes others (`GEMINI.md`, `~/.gemini/config/rules/`), so put the fact in this file instead. `verify.sh` fails on one, and on a knowledge or memory folder under `~/.gemini/antigravity-cli/`.
 - When asked to "remember" something: global fact → this file; project fact → that project's files. Same turn, no exceptions.
 - Keep this file LEAN — it loads into every session. Cross-project rules only; project specifics never belong here. A body that only one trigger needs goes in a playbook, with one row in the table.
 - Keyed facts in `docs/DECISIONS.md` use a `**Policy:**` line. One active value per key. A replaced value keeps a `superseded-by` line whose text is the heading that holds the live value. `verify.sh` fails on a second active value.
-- Symlinked paths (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md`, `~/.gemini/AGENTS.md`) all write to this file.
+- Symlinked paths (`~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md`) all write to this file.

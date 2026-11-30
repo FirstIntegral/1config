@@ -195,6 +195,42 @@ else
   fail "antigravity: a settings.json that does not parse was rewritten (apply $rc, parse $p_rc)"
 fi
 
+# The rules manifest: one entry for the canonical file, and nobody else's entry is touched.
+canon="$T/brain/AGENTS.md"; mkdir -p "$T/brain"; : > "$canon"
+f="$T/agy-man/rules.json"
+rc=0; python3 "$HOOKS/agy-config.py" manifest-apply "$f" --canon "$canon" >/dev/null 2>&1 || rc=$?
+c_rc=0; python3 "$HOOKS/agy-config.py" manifest-check "$f" --canon "$canon" >/dev/null 2>&1 || c_rc=$?
+if [ "$rc" -eq 0 ] && [ "$c_rc" -eq 0 ] && [ "$(agy_get "$f" 'd["entries"]')" = "[{\"path\": \"$canon\"}]" ]; then
+  pass "antigravity manifest: a missing rules.json is created with one entry for the canonical file"
+else
+  fail "antigravity manifest: the entry for the canonical file was not written (apply $rc, check $c_rc)"
+fi
+printf '{"exclude": ["draft.md"], "entries": [{"path": "/mine/a.md"}, {"path": "%s", "exclude": ["x"]}, {"path": "%s"}]}\n' "$canon" "$canon" > "$f"
+c_rc=0; python3 "$HOOKS/agy-config.py" manifest-check "$f" --canon "$canon" >/dev/null 2>&1 || c_rc=$?
+rc=0; python3 "$HOOKS/agy-config.py" manifest-apply "$f" --canon "$canon" >/dev/null 2>&1 || rc=$?
+cp "$f" "$T/agy-man.before"
+rc2=0; python3 "$HOOKS/agy-config.py" manifest-apply "$f" --canon "$canon" >/dev/null 2>&1 || rc2=$?
+if [ "$c_rc" -eq 1 ] && [ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && cmp -s "$f" "$T/agy-man.before" \
+   && [ "$(agy_get "$f" '[d["exclude"], d["entries"]]')" = "[[\"draft.md\"], [{\"path\": \"/mine/a.md\"}, {\"path\": \"$canon\"}]]" ]; then
+  pass "antigravity manifest: a doubled entry becomes one, other entries and keys stay, and a second apply changes nothing"
+else
+  fail "antigravity manifest: a doubled entry survived, or another entry was lost (check $c_rc, apply $rc, again $rc2)"
+fi
+rc=0; python3 "$HOOKS/agy-config.py" manifest-remove "$f" --canon "$canon" >/dev/null 2>&1 || rc=$?
+if [ "$rc" -eq 0 ] && [ "$(agy_get "$f" 'd["entries"]')" = '[{"path": "/mine/a.md"}]' ]; then
+  pass "antigravity manifest: remove takes out the canonical entry and keeps the others"
+else
+  fail "antigravity manifest: remove left the canonical entry, or took another one (exit $rc)"
+fi
+printf '{"entries": [{"path": "%s"}]}\n' "$canon" > "$f"
+rc=0; python3 "$HOOKS/agy-config.py" manifest-remove "$f" --canon "$canon" >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && [ ! -e "$f" ] && pass "antigravity manifest: a manifest that held only our entry is deleted on remove" \
+  || fail "antigravity manifest: an empty manifest was left behind (exit $rc)"
+printf '{"entries": \n' > "$f"; cp "$f" "$T/agy-man.broken"
+rc=0; python3 "$HOOKS/agy-config.py" manifest-apply "$f" --canon "$canon" >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 1 ] && cmp -s "$f" "$T/agy-man.broken" && pass "antigravity manifest: a rules.json that does not parse is left alone (exit 1)" \
+  || fail "antigravity manifest: a rules.json that does not parse was rewritten (exit $rc)"
+
 # --- local-rules.py -------------------------------------------------------------
 lr_home() {
   local h

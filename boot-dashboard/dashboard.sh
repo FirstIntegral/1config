@@ -158,16 +158,16 @@ check_network() {
 
 check_symlinks() {
   local okc=0 f
-  for f in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+  for f in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
     if [ -L "$f" ] && [ "$(readlink -f "$f" 2>/dev/null)" = "$AGENTS_HOME/AGENTS.md" ]; then
       okc=$((okc + 1))
     fi
   done
-  if [ "$okc" -eq 5 ]; then
-    row ok "symlinks" "5/5 → ~/.agents/AGENTS.md"
+  if [ "$okc" -eq 4 ]; then
+    row ok "symlinks" "4/4 → ~/.agents/AGENTS.md"
     return 0
   fi
-  row fail "symlinks" "$okc/5 ok — run setup.sh"
+  row fail "symlinks" "$okc/4 ok — run setup.sh"
   return 1
 }
 

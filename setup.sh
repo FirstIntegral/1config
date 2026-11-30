@@ -157,7 +157,7 @@ fi
 [ -d "$AGENTS_HOME/project-template" ] || log "WARNING: $AGENTS_HOME/project-template missing — create_project scaffolding will have no source"
 # The files the config steps rewrite. A dry run copies them and works on the copy.
 CONFIG_FILES=".grok/config.toml .claude/settings.json .config/opencode/opencode.jsonc .cursor/rules/1config.mdc \
-.gemini/antigravity-cli/settings.json \
+.gemini/antigravity-cli/settings.json .gemini/config/rules.json \
 .claude/rules/1config-local.md .grok/rules/1config-local.md .cursor/rules/1config-local.mdc .config/opencode/1config-local.md \
 .gemini/config/rules/1config-local.md"
 if ! live; then
@@ -225,29 +225,62 @@ else
 fi
 rm -f "$CURSOR_TMP"
 
-# --- 1b tracked on-demand skills → Claude, Antigravity -----------------------
-# Grok and OpenCode read ~/.agents/skills natively. Claude Code reads
-# ~/.claude/skills/<name> and Antigravity CLI reads ~/.gemini/config/skills/<name>,
-# so each TRACKED skill (the !skills/<name>/ lines in .gitignore) gets a
-# per-skill symlink in both. Machine-local skills are not exposed.
-echo "[1b] tracked skills → ~/.claude/skills, ~/.gemini/config/skills"
+# --- 1d Antigravity rules manifest (the canonical file, by its own path) -----
+# Antigravity CLI has no rules link. A link at ~/.gemini/AGENTS.md is loaded as a
+# second copy whenever a session starts in $HOME, where ~/.agents/ is also the
+# CLI's workspace folder. One manifest entry that names the canonical file is
+# one rule under one path, in every folder. hooks/agy-config.py holds the edit.
+echo "[1d] Antigravity rules manifest → ~/.gemini/config/rules.json"
+AGY_RULES="$TARGET_HOME/.gemini/config/rules.json"
+if [ ! -f "$AGENTS_HOME/hooks/agy-config.py" ]; then
+  log "WARNING: hooks/agy-config.py missing — copy ~/.agents fully; Antigravity gets no rules"
+else
+  [ -f "$AGY_RULES" ] && cp -p "$AGY_RULES" "$BACKUP_DIR/agy-rules.json"
+  python3 "$AGENTS_HOME/hooks/agy-config.py" manifest-apply "$AGY_RULES" --canon "$CANON" \
+    || die "could not write the Antigravity rules manifest $AGY_RULES (see the line above); nothing was written to it"
+  if [ -f "$BACKUP_DIR/agy-rules.json" ] && cmp -s "$AGY_RULES" "$BACKUP_DIR/agy-rules.json"; then
+    rm -f "$BACKUP_DIR/agy-rules.json"
+  fi
+fi
+# The install of 2026-11-30 (93cf378) made a fifth rules link and one skill link
+# per tracked skill for Antigravity. Both are retired: the manifest replaces the
+# link, and the CLI reads ~/.agents/skills itself. Only a link that still
+# resolves into this checkout is removed.
+if live; then
+  _old="$HOME/.gemini/AGENTS.md"
+  if [ -L "$_old" ] && [ "$(readlink -f "$_old")" = "$(readlink -f "$CANON")" ]; then
+    rm -f "$_old"
+    log "removed  $_old (retired link; the manifest names the canonical file)"
+  fi
+  for _old in "$HOME"/.gemini/config/skills/*; do
+    [ -L "$_old" ] || continue
+    case "$(readlink -f "$_old")" in
+      "$(readlink -f "$AGENTS_HOME")"/skills/*)
+        rm -f "$_old"
+        log "removed  $_old (retired link; Antigravity reads ~/.agents/skills itself)" ;;
+    esac
+  done
+fi
+
+# --- 1b tracked on-demand skills → Claude ----------------------------------
+# Grok, OpenCode, and Antigravity CLI read ~/.agents/skills natively. Claude Code
+# reads ~/.claude/skills/<name>, so each TRACKED skill (the !skills/<name>/ lines
+# in .gitignore) gets a per-skill symlink. Machine-local skills are not linked.
+echo "[1b] tracked skills → ~/.claude/skills"
 TRACKED_SKILLS="$(sed -n 's#^!skills/\([^/]*\)/$#\1#p' "$AGENTS_HOME/.gitignore")"
-SKILL_DIRS=("$HOME/.claude/skills" "$HOME/.gemini/config/skills")
-live && mkdir -p "${SKILL_DIRS[@]}"
+live && mkdir -p "$HOME/.claude/skills"
 for s in $(live && echo "$TRACKED_SKILLS"); do
   src="$AGENTS_HOME/skills/$s"
+  dst="$HOME/.claude/skills/$s"
   [ -f "$src/SKILL.md" ] || die "tracked skill $s has no $src/SKILL.md"
-  for sd in "${SKILL_DIRS[@]}"; do
-    dst="$sd/$s"
-    if [ -L "$dst" ] && [ "$(readlink -f "$dst")" = "$(readlink -f "$src")" ]; then
-      log "ok       $dst (already linked)"
-    elif [ -e "$dst" ] && [ ! -L "$dst" ]; then
-      log "WARN     $dst is a real path — left untouched; merge it by hand, then re-run setup"
-    else
-      ln -sfn "$src" "$dst"
-      log "linked   $dst"
-    fi
-  done
+  if [ -L "$dst" ] && [ "$(readlink -f "$dst")" = "$(readlink -f "$src")" ]; then
+    log "ok       $dst (already linked)"
+  elif [ -e "$dst" ] && [ ! -L "$dst" ]; then
+    log "WARN     $dst is a real path — left untouched; merge it by hand, then re-run setup"
+  else
+    ln -sfn "$src" "$dst"
+    log "linked   $dst"
+  fi
 done
 
 # --- 2 grok config.toml ------------------------------------------------------
@@ -715,7 +748,7 @@ PYEOF
 fi
 
 # --- 5f local.json overrides → one generated rule per tool -------------------
-# AGENTS.md is a tracked file behind five symlinks, so it cannot hold a
+# AGENTS.md is a tracked file behind four symlinks and a manifest, so it cannot hold a
 # per-machine value. The caveman level from local.json goes where each tool
 # loads rules on its own. No key, or no local.json, removes those rules.
 echo "[5f] local.json overrides → per-tool local rule"
@@ -775,7 +808,7 @@ if ! live; then
   [ "$_changed" -eq 0 ] && echo "  no change to any tool config"
   echo
   echo "== dry run: the remaining steps would =="
-  for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+  for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
     if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$CANON" ]; then
       log "keep     $link"
     elif [ -e "$link" ] && [ ! -L "$link" ]; then
@@ -784,13 +817,12 @@ if ! live; then
       log "link     $link → $CANON"
     fi
   done
-  for sd in "${SKILL_DIRS[@]}"; do
-    _n=0
-    for s in $TRACKED_SKILLS; do
-      [ -L "$sd/$s" ] || _n=$((_n + 1))
-    done
-    log "link     $_n tracked skill(s) into ${sd/#$HOME/\~}"
+  _n=0
+  for s in $TRACKED_SKILLS; do
+    [ -L "$HOME/.claude/skills/$s" ] || _n=$((_n + 1))
   done
+  log "link     $_n tracked skill(s) into ~/.claude/skills"
+  [ -L "$HOME/.gemini/AGENTS.md" ] && log "REMOVE   ~/.gemini/AGENTS.md (retired link; the rules manifest replaces it)"
   [ -e "$HOME/.grok/memory" ] && log "REMOVE   ~/.grok/memory (archived under backups/ first)"
   _n=0
   for d in "$HOME"/.claude/projects/*/memory; do

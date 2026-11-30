@@ -6,8 +6,9 @@
 #   bash ~/.agents/uninstall.sh --yes --restore-configs
 #
 # Removed with --yes, and only when the thing is still ours:
-#   the five rules symlinks, the generated Cursor rule, the local-override rules,
-#   the Claude and Antigravity skill links, the two Claude hook entries, the guard and updater
+#   the four rules symlinks, the generated Cursor rule, the entry in Antigravity's
+#   rules manifest, the local-override rules,
+#   the Claude skill links, the two Claude hook entries, the guard and updater
 #   schedule (systemd user units or crontab lines), the installed script copies
 #   under ~/cron-jobs, the boot-dashboard autostart entry, the 1config command
 #   link, and git's gpg.program when it points at hooks/gpg-git.sh.
@@ -59,11 +60,22 @@ act() {
 echo "== 1config uninstall — $([ "$DO" = 1 ] && echo "removing" || echo "plan only, nothing changes (add --yes)") =="
 
 echo "[rules]"
-for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
   if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$CANON" ]; then
     act "$link (symlink to the canonical rules)" rm -f "$link"
   fi
 done
+# Antigravity CLI reads the rules through one entry in its rules manifest. An
+# install of 2026-11-30 used a link and per-skill links; those go too (below).
+man="$HOME/.gemini/config/rules.json"
+if [ -f "$man" ] && python3 "$AGENTS_HOME/hooks/agy-config.py" manifest-check "$man" --canon "$CANON" >/dev/null 2>&1; then
+  act "the canonical rules entry in $man (other entries stay)" \
+    python3 "$AGENTS_HOME/hooks/agy-config.py" manifest-remove "$man" --canon "$CANON"
+fi
+old="$HOME/.gemini/AGENTS.md"
+if [ -L "$old" ] && [ "$(readlink -f "$old")" = "$CANON" ]; then
+  act "$old (retired symlink to the canonical rules)" rm -f "$old"
+fi
 rule="$HOME/.cursor/rules/1config.mdc"
 if [ -f "$rule" ] && sed -n '2p' "$rule" | grep -q '^description: 1config global rules (generated'; then
   act "$rule (generated Cursor rule)" rm -f "$rule"
@@ -195,7 +207,7 @@ restore_one() {
 }
 # A rules file that setup.sh replaced with a link comes back once the link is gone.
 # The saved name is the one hooks/link-rules.sh writes. Older runs saved the bare
-# basename; only CLAUDE.md is tried under it, because four paths share AGENTS.md.
+# basename; only CLAUDE.md is tried under it, because three paths share AGENTS.md.
 restore_rules() {
   local link="$1" rel src legacy=""
   rel="${link#"$HOME"/}"; rel="${rel#.}"
@@ -211,7 +223,7 @@ restore_rules() {
 }
 echo "[tool configs]"
 if [ "$RESTORE" = 1 ]; then
-  for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+  for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
     restore_rules "$link"
   done
   restore_one "$HOME/.claude/settings.json" claude-settings.json claude-settings-perms.json claude-settings-heredoc.json

@@ -16,7 +16,7 @@ This is one person's configuration repository. There is no bounty and no promise
 
 | When | What runs |
 |---|---|
-| `bash ~/.agents/setup.sh` | Writes the five rules symlinks, the permission lists and modes in four tool configs, two Claude hooks, the guard and updater schedule, a login autostart entry, and `git config --global gpg.program`. `setup.sh --dry-run` prints the whole list. |
+| `bash ~/.agents/setup.sh` | Writes the four rules symlinks, one entry in Antigravity's rules manifest, the permission lists and modes in four tool configs, two Claude hooks, the guard and updater schedule, a login autostart entry, and `git config --global gpg.program`. `setup.sh --dry-run` prints the whole list. |
 | Every graphical login | The boot dashboard: `hooks/brain-sync.sh` fetches and fast-forwards this checkout, `setup.sh` runs when that pull moved it, then `verify.sh`. |
 | Daily, and two minutes after login | The guards: symlink check, memory-residue check. No model is called. |
 | Login and resume | The updater, for the CLIs that mise does not manage. |

@@ -156,7 +156,8 @@ Run `bash ~/.agents/setup.sh --dry-run` first: it prints all of this for your ma
 
 | What you had | What happens | Saved as |
 |--------------|--------------|----------|
-| Your own `~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md`, `~/.gemini/AGENTS.md` | Replaced by a link to this repo's `AGENTS.md`. | `rules-claude-CLAUDE.md`, `rules-grok-AGENTS.md`, `rules-config-opencode-AGENTS.md`, `rules-cursor-AGENTS.md`, `rules-gemini-AGENTS.md` |
+| Your own `~/.claude/CLAUDE.md`, `~/.grok/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.cursor/AGENTS.md` | Replaced by a link to this repo's `AGENTS.md`. | `rules-claude-CLAUDE.md`, `rules-grok-AGENTS.md`, `rules-config-opencode-AGENTS.md`, `rules-cursor-AGENTS.md` |
+| Antigravity's `~/.gemini/config/rules.json` | One entry is added that names this repo's `AGENTS.md`. Your entries stay. A global rules file of your own under `~/.gemini/` is not touched, and `verify.sh` fails until you move it. | `agy-rules.json` |
 | Permission lists in Claude Code, Grok, OpenCode, and Antigravity CLI, **including your own deny rules and "always allow" grants** | Replaced by the lists in `permissions.json`. Your rules do not survive; add them to `permissions.json` in your fork. Comments in `opencode.jsonc` are dropped. | `claude-settings*.json`, `grok-config-perms.toml`, `opencode-perms.jsonc`, `agy-settings.json` |
 | Claude auto-memory under `~/.claude/projects/*/memory/` | Each directory is emptied down to a short "disabled" stub, after its copy in the backup compares equal. A `memory` that is a symlink is replaced by a real directory; the folder it pointed at is not touched. A daily guard does the same to anything that reappears. | `claude-memory-<project>/` |
 | `~/.grok/memory/` | Deleted after its copy in the backup compares equal, and Grok memory is switched off. | `grok-memory/` |

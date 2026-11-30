@@ -1,8 +1,20 @@
 # Brain decisions
 
+## 2026-11-30 — Antigravity loads the rules through its manifest, once
+
+**Policy:** antigravity_rules=manifest-entry-no-global-file
+**Policy:** antigravity_skills=native-agents-skills
+**Policy:** antigravity_memory=no-store-tripwire
+
+**Decision:** Antigravity CLI loads the canonical rules through one entry in its personal rules manifest, `~/.gemini/config/rules.json`, written by the new `setup.sh` step `1d` (`hooks/agy-config.py manifest-apply`). There is no link at `~/.gemini/AGENTS.md`; the rules links are four again, and step `1d` removes the link that `93cf378` made. `verify.sh` fails when any standalone global rules file exists under `~/.gemini/`, link or not. The per-skill links for Antigravity are removed: the CLI reads `~/.agents/skills` itself. `verify.sh` fails when an entry named like a knowledge or memory store appears under `~/.gemini/antigravity-cli/`. The rest of "2026-11-30 — Antigravity CLI is the fifth tool" stays.
+
+**Why:** The owner asked whether the double load could be fixed. Measured with `agy -p --output-format json`: started in `$HOME`, the link gave two rule blocks and 20,064 prompt tokens; the manifest entry gives one block and 15,323. The cause is a name: the CLI treats `.agents/` in the start folder as that project's customizations, `~/.agents/` is this checkout, and a `user_global` rule is not deduped against a workspace rule. A manifest entry is an ordinary rule under the file's own path, so it and the workspace copy are one. The owner starts sessions in `$HOME`, so the second copy was paid on most of them. The skill links were a mistake of the first install: its probe ran in `$HOME` and read the native scan as a side effect of that folder. With one link removed, `tdd` was still listed, from `~/.agents/skills`, in an empty folder. The first write-up also said no memory store was found and left out that the binary carries a Knowledge Items system and that `implicit/` holds files this repo cannot read; a check on the folder name is what can be done without a switch.
+
+**Rejected:** Keeping the link and telling the owner not to start in `$HOME`. A manifest `exclude` of `AGENTS.md` in `~/.agents/rules.json`: probed, the workspace copy still loaded. The link and the manifest entry together: two blocks in every folder. A generated copy under `~/.gemini/config/rules/`: a second path, so two copies in `$HOME` again. A wrapper that starts the CLI in another folder. Deleting `implicit/` or a store that appears: a person reads it first. Not fixed here: Claude Code loads the file a second time when it works inside `~/.agents` (the user file and the project file are the same text). Limit: loading an `AGENTS.md` with no frontmatter through a manifest entry is observed at 1.5.20, not documented; the first reply stops being caveman if a later version drops it. All block counts are the model's own report; the token counts are the CLI's.
+
 ## 2026-11-30 — Antigravity CLI is the fifth tool
 
-**Policy:** antigravity_rules=one-link-no-second-global-file
+**Policy:** antigravity_rules superseded-by 2026-11-30 — Antigravity loads the rules through its manifest, once
 **Policy:** antigravity_exact_allow=not-written
 
 **Decision:** Antigravity CLI (`agy`, 1.5.20) reads the canonical rules through a fifth symlink, `~/.gemini/AGENTS.md`. The guard, `link-rules.sh`, `uninstall.sh`, the dashboard, and the vitals count five links. `setup.sh` step `1b` links the tracked skills into `~/.gemini/config/skills/`, step `5f` writes the local override to `~/.gemini/config/rules/1config-local.md` with `trigger: always_on`, and the new step `5g` runs `hooks/agy-config.py`, which replaces `permissions.allow / ask / deny` in `~/.gemini/antigravity-cli/settings.json` and sets `toolPermission`, `agentMode`, and `allowNonWorkspaceAccess`. `Bash(X *)` becomes `command(X)`. An exact allow rule is not written. `verify.sh` fails on any other global rules file under `~/.gemini/`. `SETUP.md` §4 holds the detail.

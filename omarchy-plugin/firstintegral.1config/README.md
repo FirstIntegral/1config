@@ -30,7 +30,7 @@ Vitals is the checkout, not a diagram of it. Each tile is one check and one shor
 | Work tree | `git status` is clean. A dirty tree is a warn; click it for the uncommitted files |
 | Remote | `origin` is one of the lines in `BRAIN_REMOTE` |
 | Matches origin | local `HEAD` equals local `origin/main`. Ahead or behind is a warn. Diverged is a fault. No fetch |
-| Rules links | all five rules symlinks resolve to this `AGENTS.md` |
+| Rules links | all four rules symlinks resolve to this `AGENTS.md` |
 | Permissions | `permissions.json` parses, including `bash_without_prompt`. `local.json` may override that flag |
 | Hooks | the nine install and guard scripts are in `hooks/` |
 | Scaffolds | project template, paper template, its build script, and the Lean lakefile are present |

@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# link-rules.sh — point the five tool rules paths at the canonical AGENTS.md.
+# link-rules.sh — point the four tool rules paths at the canonical AGENTS.md.
 #
 #   bash ~/.agents/hooks/link-rules.sh <canonical AGENTS.md> <backup dir>
 #
-# setup.sh step 1 calls this. A real file at one of the five paths is somebody's
+# setup.sh step 1 calls this. A real file at one of the four paths is somebody's
 # own rules: it is copied into the backup dir first, under a name that says which
-# tool it came from, and the link is made only after that copy exists. Four of
-# the five paths end in AGENTS.md, so the tool is part of the name:
+# tool it came from, and the link is made only after that copy exists. Three of
+# the four paths end in AGENTS.md, so the tool is part of the name:
 #   ~/.grok/AGENTS.md              -> rules-grok-AGENTS.md
 #   ~/.config/opencode/AGENTS.md   -> rules-config-opencode-AGENTS.md
 #   ~/.claude/CLAUDE.md            -> rules-claude-CLAUDE.md
 #   ~/.cursor/AGENTS.md            -> rules-cursor-AGENTS.md
-#   ~/.gemini/AGENTS.md            -> rules-gemini-AGENTS.md   (Antigravity CLI)
+# Antigravity CLI has no link: setup.sh step 1d names the canonical file in its
+# rules manifest (hooks/agy-config.py says why a link loads the rules twice).
 # uninstall.sh --restore-configs reads those names. Exit 1 when a copy fails;
 # that path is then left as it was.
 set -uo pipefail
@@ -28,7 +29,7 @@ rules_backup_name() {
 }
 
 rc=0
-for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
   mkdir -p "$(dirname "$link")"
   if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$(readlink -f "$CANON")" ]; then
     echo "  ok       $link (already linked)"

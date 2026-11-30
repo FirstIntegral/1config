@@ -4,8 +4,9 @@
     python3 ~/.agents/hooks/local-rules.py apply    # setup.sh runs this
     python3 ~/.agents/hooks/local-rules.py check    # verify.sh runs this
 
-The canonical AGENTS.md is a tracked file that all five tools load through a
-symlink, so it cannot carry a per-machine value. local.json can. This script
+The canonical AGENTS.md is a tracked file that all five tools load (four through
+a symlink, Antigravity through its rules manifest), so it cannot carry a
+per-machine value. local.json can. This script
 turns the `caveman` key (off, lite, or ultra) into one small generated rule per
 tool, in the place that tool always loads:
 

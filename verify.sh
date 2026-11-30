@@ -1499,7 +1499,7 @@ fi
 # --- symlinks (tool-facing names stay AGENTS.md / CLAUDE.md) ---------------
 echo "[symlinks]"
 if machine; then
-for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md" "$HOME/.gemini/AGENTS.md"; do
+for link in "$HOME/.grok/AGENTS.md" "$HOME/.config/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.cursor/AGENTS.md"; do
   if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$CANON" ]; then
     ok "$link → canonical"
   else
@@ -1525,13 +1525,22 @@ if [ -f "$HOME/.cursor/rules/1config.mdc" ]; then
 else
   bad "cursor user rule missing — ~/.cursor/rules/1config.mdc (run setup.sh)"
 fi
-# Antigravity CLI adds together every global rules file it finds. ~/.gemini/AGENTS.md
-# is the link above. Any other one is a second rule source outside this repo
-# (its /learn command writes them). The generated local override is ours.
+# Antigravity CLI has no link. It loads the canonical file through one entry in
+# its rules manifest (setup step 1d). It also adds together every global rules
+# file it finds, so any of the four standalone ones is a second copy or a second
+# source: a link to the canonical file doubles the rules in $HOME, and its /learn
+# command writes real ones. The generated local override is the one file allowed
+# under rules/.
+_agy_man="$HOME/.gemini/config/rules.json"
+if _agy_why="$(python3 "$HOOKS/agy-config.py" manifest-check "$_agy_man" --canon "$CANON" 2>&1)"; then
+  ok "antigravity rules manifest names the canonical file once"
+else
+  bad "antigravity rules manifest: ${_agy_why:-check failed} (run setup.sh)"
+fi
 _agy_extra=""
-for _f in "$HOME/.gemini/GEMINI.md" "$HOME/.gemini/config/AGENTS.md" "$HOME/.gemini/config/GEMINI.md"; do
+for _f in "$HOME/.gemini/AGENTS.md" "$HOME/.gemini/GEMINI.md" "$HOME/.gemini/config/AGENTS.md" "$HOME/.gemini/config/GEMINI.md"; do
   if [ -e "$_f" ] || [ -L "$_f" ]; then
-    [ "$(readlink -f "$_f")" = "$CANON" ] || _agy_extra="$_agy_extra ${_f/#$HOME/\~}"
+    _agy_extra="$_agy_extra ${_f/#$HOME/\~}"
   fi
 done
 for _f in "$HOME"/.gemini/config/rules/*.md; do
@@ -1539,9 +1548,24 @@ for _f in "$HOME"/.gemini/config/rules/*.md; do
   [ "$(basename "$_f")" = 1config-local.md ] || _agy_extra="$_agy_extra ${_f/#$HOME/\~}"
 done
 if [ -z "$_agy_extra" ]; then
-  ok "antigravity has no global rules file outside the brain"
+  ok "antigravity has no global rules file beside the manifest entry"
 else
-  bad "antigravity loads global rules that are not the brain:$_agy_extra — move what you want into ~/.agents/AGENTS.md, then delete the file"
+  bad "antigravity loads global rules that are not the manifest entry:$_agy_extra — move what you want into ~/.agents/AGENTS.md, then delete the file"
+fi
+# Tool memory stays off (Memory policy). Antigravity CLI has no switch for it and
+# no store on disk at 1.5.20, but its binary carries a "Knowledge Items" system
+# that writes one. A folder with such a name under the CLI's own directory means
+# a store appeared: a person looks at it, as with a stray rules file.
+_agy_store=""
+for _f in "$HOME"/.gemini/antigravity-cli/*; do
+  case "$(basename "$_f" | tr '[:upper:]' '[:lower:]')" in
+    *knowledge*|*memor*) _agy_store="$_agy_store ${_f/#$HOME/\~}" ;;
+  esac
+done
+if [ -z "$_agy_store" ]; then
+  ok "antigravity has no knowledge or memory store on disk"
+else
+  bad "antigravity wrote a knowledge or memory store:$_agy_store — read it, move what you want into AGENTS.md, then delete it"
 fi
 fi  # machine
 
@@ -2299,18 +2323,21 @@ if grep -q 'local-rules.py' "$AGENTS_HOME/setup.sh" && grep -qF '1config-local' 
 else
   bad "local.json caveman fan-out missing from setup.sh, AGENTS.md, or SETUP.md"
 fi
-# The fifth tool is in every place that names the tools: a rules path that one
-# list forgets is a link the guard does not heal, or a tool the uninstall leaves behind.
+# The fifth tool is wired by a manifest entry, not by a link. A rules-link list
+# that names ~/.gemini/AGENTS.md again would bring back the second copy in $HOME.
 _agy_lists=1
-for _f in "$HOOKS/link-rules.sh" "$HOOKS/check-links.sh" "$AGENTS_HOME/uninstall.sh" "$AGENTS_HOME/boot-dashboard/dashboard.sh" "$CANON" "$SETUP"; do
-  grep -qF '.gemini/AGENTS.md' "$_f" || _agy_lists=0
+for _f in "$HOOKS/link-rules.sh" "$HOOKS/check-links.sh" "$AGENTS_HOME/boot-dashboard/dashboard.sh"; do
+  ! grep -qF '.gemini/AGENTS.md}' "$_f" && ! grep -qF '.gemini/AGENTS.md"' "$_f" || _agy_lists=0
 done
-if [ "$_agy_lists" = 1 ] && grep -q 'agy-config.py" apply' "$AGENTS_HOME/setup.sh" \
+if [ "$_agy_lists" = 1 ] && grep -q 'agy-config.py" manifest-apply' "$AGENTS_HOME/setup.sh" \
+   && grep -q 'agy-config.py" apply' "$AGENTS_HOME/setup.sh" \
+   && grep -q 'agy-config.py" manifest-remove' "$AGENTS_HOME/uninstall.sh" \
    && grep -q 'agy-config.py" parse' "$HOOKS/preflight.sh" \
+   && grep -qF '~/.gemini/config/rules.json' "$CANON" \
    && grep -qF '### Antigravity CLI' "$SETUP" && grep -qF 'hooks/agy-config.py' "$RULES"; then
-  ok "antigravity CLI is in the rules links, the guard, uninstall, the dashboard, setup step 5g, the preflight, and SETUP.md"
+  ok "antigravity CLI is wired by the rules manifest (setup 1d), the permission step (5g), uninstall, the preflight, and the docs"
 else
-  bad "antigravity CLI is missing from a rules-link list, setup step 5g, the preflight, AGENTS.md, a playbook, or SETUP.md"
+  bad "antigravity CLI wiring is incomplete: the manifest step, step 5g, uninstall, the preflight, AGENTS.md, a playbook, or SETUP.md — or a rules-link list names ~/.gemini/AGENTS.md again"
 fi
 # The autonomy flags have one reader. A value in quotes is refused, because
 # Python reads the string "false" as true and would turn autonomy on.
@@ -3170,7 +3197,7 @@ if grep -q 'isUnifiedBillingUser' "$PLUGIN/bin/usage.py" \
    && grep -q 'agent.note' "$PLUGIN/Panel.qml" \
    && grep -q '"x"' "$PLUGIN/bin/usage.py" \
    && grep -q '.cursor/AGENTS.md' "$PLUGIN/bin/usage.py" \
-   && grep -q '.gemini/AGENTS.md' "$PLUGIN/bin/usage.py" \
+   && grep -q '"agy"' "$PLUGIN/bin/usage.py" \
    && grep -q 'cardUsage' "$PLUGIN/Panel.qml"; then
   ok "1config spend has the unified X plan card, the usage line, and the Cursor link"
 else
@@ -3451,7 +3478,7 @@ else
   bad "explain_thing skill, trigger files, gitignore, or a vendored dictionary drifted"
 fi
 
-# --- tracked on-demand skills (Grok, OpenCode native; Claude, Antigravity linked) ---
+# --- tracked on-demand skills (Grok, OpenCode, Antigravity native; Claude linked) ---
 _skill_list="$(sed -n 's#^!skills/\([^/]*\)/$#\1#p' "$AGENTS_HOME/.gitignore")"
 if [ -z "$_skill_list" ]; then
   bad ".gitignore lists no tracked skills (!skills/<name>/)"
@@ -3479,14 +3506,6 @@ for _s in $_skill_list; do
     ok "skill $_s: ~/.claude/skills symlink"
   else
     bad "skill $_s: ~/.claude/skills/$_s does not resolve to $_sd (run setup.sh)"
-  fi
-  _gl="$HOME/.gemini/config/skills/$_s"
-  if ! machine; then
-    :
-  elif [ -L "$_gl" ] && [ "$(readlink -f "$_gl")" = "$(readlink -f "$_sd")" ]; then
-    ok "skill $_s: ~/.gemini/config/skills symlink"
-  else
-    bad "skill $_s: ~/.gemini/config/skills/$_s does not resolve to $_sd (run setup.sh)"
   fi
   if git -C "$AGENTS_HOME" check-ignore -q "skills/$_s/SKILL.md"; then bad "skill $_s: ignored by .gitignore"; fi
 done
@@ -3655,7 +3674,8 @@ if [ "$_rc" -eq 0 ] && [ -z "$(find "$_dh" -mindepth 1 | head -n 1)" ] \
    && grep -q '^--- ~/.gemini/antigravity-cli/settings.json' "$VTMP/dry.out" \
    && grep -q 'toolPermission="always-proceed"' "$VTMP/dry.out" \
    && grep -q 'load-project-agents.sh' "$VTMP/dry.out" \
-   && grep -q "link     $_dh/.gemini/AGENTS.md" "$VTMP/dry.out" \
+   && grep -q '^--- ~/.gemini/config/rules.json' "$VTMP/dry.out" \
+   && ! grep -q "link     $_dh/.gemini/AGENTS.md" "$VTMP/dry.out" \
    && grep -q "link     $_dh/.claude/CLAUDE.md" "$VTMP/dry.out"; then
   ok "setup.sh --dry-run shows the config diff and the plan, and writes nothing"
 else
@@ -3674,6 +3694,7 @@ ln -s "$CANON" "$_uh/.gemini/AGENTS.md"
 printf 'my own rules\n' > "$_uh/.config/opencode/AGENTS.md"
 ln -s "$AGENTS_HOME/skills/tdd" "$_uh/.claude/skills/tdd"
 ln -s "$AGENTS_HOME/skills/tdd" "$_uh/.gemini/config/skills/tdd"
+printf '{"entries": [{"path": "/somewhere/mine.md"}, {"path": "%s"}]}\n' "$(readlink -f "$CANON")" > "$_uh/.gemini/config/rules.json"
 printf '%s\n' '---' 'description: 1config global rules (generated — edit ~/.agents/AGENTS.md)' > "$_uh/.cursor/rules/1config.mdc"
 printf 'x\n' > "$_uh/cron-jobs/agents-symlink-guard/check-links.sh"
 printf 'log\n' > "$_uh/cron-jobs/agents-symlink-guard/check-links.log"
@@ -3711,6 +3732,8 @@ if [ "$_rc" -eq 0 ] \
    && [ "$(cat "$_uh/.config/opencode/AGENTS.md")" = "my own rules" ] \
    && [ ! -e "$_uh/.claude/skills/tdd" ] && [ -d "$_uh/.claude/skills/my-own" ] \
    && [ ! -L "$_uh/.gemini/config/skills/tdd" ] && [ -d "$_uh/.gemini/config/skills/my-own" ] \
+   && grep -q '/somewhere/mine.md' "$_uh/.gemini/config/rules.json" \
+   && ! grep -q 'AGENTS.md' "$_uh/.gemini/config/rules.json" \
    && [ ! -e "$_uh/.cursor/rules/1config.mdc" ] \
    && [ ! -e "$_uh/cron-jobs/agents-symlink-guard/check-links.sh" ] \
    && [ -f "$_uh/cron-jobs/agents-symlink-guard/check-links.log" ] \
@@ -3726,11 +3749,10 @@ else
   bad "uninstall.sh --yes removed too much or too little (exit $_rc)"
 fi
 
-# Rules links: four of the five paths end in AGENTS.md, so each saved copy must
+# Rules links: three of the four paths end in AGENTS.md, so each saved copy must
 # carry its tool in the name. A copy that cannot be made leaves the file alone.
 _lh="$(mktemp -d -p "$VTMP")"
-mkdir -p "$_lh/home/.grok" "$_lh/home/.config/opencode" "$_lh/home/.claude" "$_lh/home/.cursor" "$_lh/home/.gemini"
-printf 'antigravity rules\n' > "$_lh/home/.gemini/AGENTS.md"
+mkdir -p "$_lh/home/.grok" "$_lh/home/.config/opencode" "$_lh/home/.claude" "$_lh/home/.cursor"
 printf 'grok rules\n' > "$_lh/home/.grok/AGENTS.md"
 printf 'opencode rules\n' > "$_lh/home/.config/opencode/AGENTS.md"
 printf 'claude rules\n' > "$_lh/home/.claude/CLAUDE.md"
@@ -3739,12 +3761,11 @@ if [ "$_rc" -eq 0 ] \
    && [ "$(cat "$_lh/saved/setup-20260101-000000/rules-grok-AGENTS.md" 2>/dev/null)" = "grok rules" ] \
    && [ "$(cat "$_lh/saved/setup-20260101-000000/rules-config-opencode-AGENTS.md" 2>/dev/null)" = "opencode rules" ] \
    && [ "$(cat "$_lh/saved/setup-20260101-000000/rules-claude-CLAUDE.md" 2>/dev/null)" = "claude rules" ] \
-   && [ "$(cat "$_lh/saved/setup-20260101-000000/rules-gemini-AGENTS.md" 2>/dev/null)" = "antigravity rules" ] \
-   && [ "$(find "$_lh/saved" -type f | wc -l)" -eq 4 ] \
+   && [ "$(find "$_lh/saved" -type f | wc -l)" -eq 3 ] \
    && [ "$(readlink -f "$_lh/home/.grok/AGENTS.md")" = "$(readlink -f "$CANON")" ] \
-   && [ "$(readlink -f "$_lh/home/.gemini/AGENTS.md")" = "$(readlink -f "$CANON")" ] \
+   && [ ! -e "$_lh/home/.gemini/AGENTS.md" ] \
    && [ "$(readlink -f "$_lh/home/.cursor/AGENTS.md")" = "$(readlink -f "$CANON")" ]; then
-  ok "link-rules.sh saves each replaced rules file under its own name, then links all five"
+  ok "link-rules.sh saves each replaced rules file under its own name, links all four, and makes no Antigravity link"
 else
   bad "link-rules.sh lost or overwrote a rules file it replaced (exit $_rc)"
 fi

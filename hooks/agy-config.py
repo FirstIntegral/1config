@@ -1,10 +1,24 @@
 #!/usr/bin/env python3
-"""agy-config.py — put the permission policy into Antigravity CLI's settings.json.
+"""agy-config.py — the two Antigravity CLI files that 1config writes.
 
     python3 ~/.agents/hooks/agy-config.py apply FILE --perms EFFECTIVE.json   # setup.sh step 5g
     python3 ~/.agents/hooks/agy-config.py check FILE --perms EFFECTIVE.json   # verify.sh
     python3 ~/.agents/hooks/agy-config.py rules --perms EFFECTIVE.json        # print what apply would write
-    python3 ~/.agents/hooks/agy-config.py parse FILE                          # preflight: can apply edit it?
+    python3 ~/.agents/hooks/agy-config.py parse FILE                          # preflight: can a file be edited?
+
+    python3 ~/.agents/hooks/agy-config.py manifest-apply  MANIFEST --canon AGENTS.md   # setup.sh step 1d
+    python3 ~/.agents/hooks/agy-config.py manifest-check  MANIFEST --canon AGENTS.md   # verify.sh
+    python3 ~/.agents/hooks/agy-config.py manifest-remove MANIFEST --canon AGENTS.md   # uninstall.sh
+
+MANIFEST is ~/.gemini/config/rules.json, Antigravity's personal rules manifest.
+manifest-apply makes it hold exactly one entry whose "path" is the canonical
+AGENTS.md, and keeps every other entry and key. That entry is how Antigravity
+loads the rules: as one rule under the file's own path. A link at
+~/.gemini/AGENTS.md loads the same text as a second, "user_global" rule whenever
+a session starts in $HOME, because ~/.agents/ is then also the workspace folder
+and the two are not deduped (probe 2026-11-30: 20,064 prompt tokens with the
+link, 15,323 with the manifest). manifest-check exits 1 unless that one entry is
+there. manifest-remove takes it out again and deletes a manifest left empty.
 
 FILE is ~/.gemini/antigravity-cli/settings.json. EFFECTIVE.json is what
 hooks/effective-perms.py prints: permissions.json with the local.json overlay.
@@ -123,17 +137,59 @@ def current(cfg):
     return rules, modes
 
 
+def manifest(mode, path, canon):
+    """The personal rules manifest: one entry for the canonical rules file."""
+    cfg = load(path)
+    entries = cfg.get("entries", [])
+    if not isinstance(entries, list):
+        fail(f'{path}: "entries" must be a list; nothing was written.')
+    ours = [e for e in entries if isinstance(e, dict) and e.get("path") == canon]
+    rest = [e for e in entries if not (isinstance(e, dict) and e.get("path") == canon)]
+    plain = len(ours) == 1 and ours[0] == {"path": canon}
+    if mode == "manifest-check":
+        if plain:
+            return 0
+        print(f'{path}: no single plain entry {{"path": "{canon}"}}' if path.is_file() else f"{path} is missing")
+        return 1
+    if mode == "manifest-apply":
+        if plain:
+            print("  ok       antigravity rules manifest already names the canonical file")
+            return 0
+        cfg["entries"] = rest + [{"path": canon}]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(cfg, indent=2) + "\n")
+        print(f"  wrote    {path} (one entry: {canon})")
+        return 0
+    if not ours:
+        return 0
+    if rest:
+        cfg["entries"] = rest
+    else:
+        cfg.pop("entries", None)
+    if cfg:
+        path.write_text(json.dumps(cfg, indent=2) + "\n")
+    else:
+        path.unlink()
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["apply", "check", "rules", "parse"])
+    ap.add_argument("mode", choices=["apply", "check", "rules", "parse",
+                                     "manifest-apply", "manifest-check", "manifest-remove"])
     ap.add_argument("file", nargs="?")
     ap.add_argument("--perms")
+    ap.add_argument("--canon")
     args = ap.parse_args()
     if args.mode != "rules" and not args.file:
-        fail("apply, check, and parse need the settings.json path", 2)
+        fail("every mode but rules needs a file path", 2)
     if args.mode == "parse":
         load(pathlib.Path(args.file))  # exits 1, with the reason, on a file apply would refuse
         return 0
+    if args.mode.startswith("manifest-"):
+        if not args.canon:
+            fail("the manifest modes need --canon", 2)
+        return manifest(args.mode, pathlib.Path(args.file), str(pathlib.Path(args.canon).resolve()))
     if not args.perms:
         fail("apply, check, and rules need --perms", 2)
 
