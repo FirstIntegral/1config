@@ -211,6 +211,7 @@ if git -C "$ROOT" commit -q -m "Point this fork at $HOST/$OWNER/$REPO" -- "${cha
   echo "== done. Committed $(git -C "$ROOT" log -1 --format=%h) (signed, not pushed). =="
   echo "Next:  bash $ROOT/setup.sh"
   echo "Then:  bash $ROOT/sync.sh -m \"<subject>\"     # publishes to ${ORIGINS[0]}"
+  echo "       Run it in a terminal: it shows this change and asks you to type: change trust"
 else
   echo "fork-init: the commit failed (signing?). The files are written and not committed." >&2
   echo "fork-init: fix signing, then: git -C $ROOT commit -m \"Point this fork at $HOST/$OWNER/$REPO\" -- ${changed[*]}" >&2

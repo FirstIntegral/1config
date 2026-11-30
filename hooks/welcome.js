@@ -152,7 +152,7 @@ const PAGES = [
     snippetItems: [
       { key: 'AGENTS.md', val: '~/.claude/CLAUDE.md, ~/.grok/AGENTS.md, ~/.config/opencode/AGENTS.md, ~/.cursor/AGENTS.md, Antigravity rules.json' },
       { key: 'permissions.json', val: 'Claude settings.json, Grok config.toml, OpenCode opencode.jsonc, Antigravity settings.json' },
-      { key: 'sync.sh', val: 'Fetch and signer gate, setup.sh + verify.sh, secret scan, GPG-signed commit, push to origin in BRAIN_REMOTE' },
+      { key: 'sync.sh', val: 'Fetch and signer gate, person gate on trust files, setup.sh + verify.sh, secret scan, signed commit, push' },
       { key: '1config <cmd>', val: 'fork-init, setup --preflight, setup --dry-run, verify, sync, status, uninstall' },
     ],
   },

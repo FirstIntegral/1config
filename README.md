@@ -56,6 +56,7 @@ bash ~/.agents/setup.sh
 # 6. Publish your fork's first commit, and the rest of the machine-local setup
 gh auth login                                       # so sync.sh can fetch/push
 bash ~/.agents/sync.sh -m "First install"           # verify, signed commit, push to your fork
+#    it shows the change to BRAIN_REMOTE and BRAIN_SIGNERS and asks you to type: change trust
 
 # 7. Optional: resume-from-suspend updater (needs root once)
 sudo install -o root -g root -m 0755 ~/.agents/updater/system-sleep-shim.sh \
@@ -188,7 +189,7 @@ Run `bash ~/.agents/setup.sh --dry-run` first: it prints all of this for your ma
 | `fork-parents.txt` | Forks we contribute back to: `ourOwner/repo parentOwner/repo`. May be empty. |
 | `local.json.example` | Opt-out only. Copy to gitignored `local.json` to leave autonomy or caveman. Every key in it changes what `setup.sh` writes; `verify.sh` runs that as a test. |
 | `permissions.json` | One policy, fanned out to Claude, Grok, OpenCode, and Antigravity CLI. Cursor Code autonomy is per-invocation (`--force`/`--sandbox`). `bash_without_prompt` is true. |
-| `setup.sh` / `verify.sh` / `sync.sh` | Install, check, signed push. `setup.sh --dry-run` previews. `verify.sh --repo` checks only what a clone carries. |
+| `setup.sh` / `verify.sh` / `sync.sh` | Install, check, signed push. `setup.sh --dry-run` previews. `verify.sh --repo` checks only what a clone carries. `sync.sh` publishes a change to `BRAIN_REMOTE` or `BRAIN_SIGNERS` only when a person types `change trust` at a terminal; an agent's run stops there. |
 | `uninstall.sh` | Removes what `setup.sh` installed. A plan by default; `--yes` acts. |
 | `bin/1config` | One entrypoint for the scripts. Linked into `~/.local/bin`. |
 | `.github/workflows/ci.yml` | CI on every pull request and push to `main`: `verify.sh --repo`, ShellCheck at error severity, the skill fixtures, and a real install as a person who is not the owner (`hooks/stranger-install-test.sh`). Read-only token, pinned action. |

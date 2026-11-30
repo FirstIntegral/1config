@@ -404,6 +404,91 @@ if [ -x "$AGENTS_HOME/sync.sh" ] && [ -n "$_k1" ] && [ -n "$_k2" ]; then
     && ok "commits signed, checks the outgoing signature, and pushes" \
     || bad "sync.sh did not commit and push (exit $_rc)"
 
+  # The person gate. A change to who the brain trusts is published by a person at
+  # a terminal. An agent's run has none: setsid gives this run no terminal, so the
+  # case reads the same whether a person or CI started verify.sh. script(1) gives
+  # the other run a terminal of its own and types the answer into it.
+  _sync_notty() {
+    _rc=0
+    AGENTS_HOME="$_synctmp" AGENTS_UPDATE_LOCK_HELD=1 GNUPGHOME="$_gh" \
+      BRAIN_SIGNERS_FILE="$VTMP/brain-signers" setsid -w bash "$_syncsrc" "$@" >"$VTMP/sync.out" 2>&1 || _rc=$?
+  }
+  _sync_typed() {  # _sync_typed ANSWER ARGS...
+    local _answer="$1"
+    shift
+    _rc=0
+    AGENTS_HOME="$_synctmp" AGENTS_UPDATE_LOCK_HELD=1 GNUPGHOME="$_gh" BRAIN_SIGNERS_FILE="$VTMP/brain-signers" \
+      script -qec "bash $(printf '%q ' "$_syncsrc" "$@")" /dev/null <<<"$_answer" >"$VTMP/sync.out" 2>&1 || _rc=$?
+  }
+  if command -v setsid >/dev/null 2>&1 && command -v script >/dev/null 2>&1; then
+    _before="$(git -C "$_synctmp" rev-parse HEAD)"
+    _obefore="$(git -C "$_syncbare" rev-parse main)"
+    printf '%s\n' "$_k1" > "$_synctmp/BRAIN_SIGNERS"
+    _sync_notty --no-setup -m "add a signer"
+    _pg_a="$_rc"
+    _pg_a_ok=0
+    grep -q 'person-gate: held' "$VTMP/sync.out" && grep -q 'BRAIN_SIGNERS' "$VTMP/sync.out" \
+      && [ "$(git -C "$_synctmp" rev-parse HEAD)" = "$_before" ] && _pg_a_ok=1
+    # An answer on stdin is not an answer: the gate reads the terminal.
+    _rc=0
+    printf 'change trust\n' | AGENTS_HOME="$_synctmp" AGENTS_UPDATE_LOCK_HELD=1 GNUPGHOME="$_gh" \
+      BRAIN_SIGNERS_FILE="$VTMP/brain-signers" setsid -w bash "$_syncsrc" --no-setup -m "add a signer" >"$VTMP/sync.out" 2>&1 || _rc=$?
+    if [ "$_pg_a" -ne 0 ] && [ "$_pg_a_ok" = 1 ] && [ "$_rc" -ne 0 ] \
+       && [ "$(git -C "$_synctmp" rev-parse HEAD)" = "$_before" ] \
+       && [ "$(git -C "$_syncbare" rev-parse main)" = "$_obefore" ]; then
+      ok "person gate: a run with no terminal does not commit or push a changed BRAIN_SIGNERS, and a piped answer does not count"
+    else
+      bad "person gate: a changed BRAIN_SIGNERS was committed or pushed with no person at a terminal (exit $_pg_a, piped $_rc)"
+    fi
+    _sync_typed "yes" --no-setup -m "add a signer"
+    if [ "$_rc" -ne 0 ] && [ "$(git -C "$_syncbare" rev-parse main)" = "$_obefore" ]; then
+      ok "person gate: an answer other than the two words holds the run"
+    else
+      bad "person gate: a wrong answer let the change through (exit $_rc)"
+    fi
+    _sync_typed "change trust" --no-setup -m "add a signer"
+    if [ "$_rc" -eq 0 ] && [ "$(git -C "$_syncbare" log -1 --format=%s main)" = "add a signer" ] \
+       && git -C "$_syncbare" cat-file -e main:BRAIN_SIGNERS 2>/dev/null; then
+      ok "person gate: the two words typed at a terminal publish the change"
+    else
+      bad "person gate: a person at a terminal could not publish a trust change (exit $_rc)"
+    fi
+    # A commit made by hand and handed to sync.sh for the push is held the same way.
+    _obefore="$(git -C "$_syncbare" rev-parse main)"
+    _fx_commit "$_synctmp" "$_k1" "$_k2" BRAIN_SIGNERS
+    _sync_notty --no-setup
+    if [ "$_rc" -ne 0 ] && grep -q 'person-gate: held' "$VTMP/sync.out" \
+       && [ "$(git -C "$_syncbare" rev-parse main)" = "$_obefore" ]; then
+      ok "person gate: a trust change already committed by hand is not pushed without a person"
+    else
+      bad "person gate: sync.sh pushed a hand-made commit that changes BRAIN_SIGNERS (exit $_rc)"
+    fi
+    git -C "$_synctmp" reset -q --hard "$_obefore"
+    # A trust file edited while the run works (here: by the check itself) is not pushed.
+    printf '#!/bin/sh\nprintf "%%s\\n" intruder >> "$AGENTS_HOME/BRAIN_SIGNERS"\necho "== PASS (warnings=0) =="\n' > "$_synctmp/verify.sh"
+    printf 'unrelated\n' > "$_synctmp/work2.txt"
+    _sync_notty --no-setup -m "unrelated work"
+    if [ "$_rc" -ne 0 ] && grep -q 'changed while this run was working' "$VTMP/sync.out" \
+       && [ "$(git -C "$_syncbare" rev-parse main)" = "$_obefore" ]; then
+      ok "person gate: a trust file changed during the run is not pushed"
+    else
+      bad "person gate: a trust file changed during the run reached origin (exit $_rc)"
+    fi
+    git -C "$_synctmp" reset -q --hard "$_obefore"
+    rm -f "$_synctmp/work2.txt"
+    printf '#!/bin/sh\necho "== PASS (warnings=0) =="\n' > "$_synctmp/verify.sh"
+    printf 'dry\n' >> "$_synctmp/BRAIN_SIGNERS"
+    _sync_notty --dry-run
+    if [ "$_rc" -eq 0 ] && grep -q 'a real run stops here until a person' "$VTMP/sync.out"; then
+      ok "person gate: --dry-run says what a real run would hold, and asks nobody"
+    else
+      bad "person gate: --dry-run did not report the held trust change (exit $_rc)"
+    fi
+    git -C "$_synctmp" checkout -q -- BRAIN_SIGNERS
+  else
+    bad "person gate: setsid and script are needed for its fixtures (util-linux)"
+  fi
+
   # origin moved while this checkout was clean: take it, then report in sync.
   git -C "$_syncseed" pull -q origin main
   _fx_commit "$_syncseed" "$_k1" "from the other machine"
@@ -2335,6 +2420,22 @@ if grep -qF 'A brain change comes from the user' "$CANON" \
   ok "the brain-edit steps say who may ask, start from a clean tree, probe the tool, and stop when a check stops"
 else
   bad "a brain-edit step is missing from AGENTS.md, playbooks/brain-update.md, or SETUP.md §5e (who asked, clean tree, probe, when it stops)"
+fi
+# The person gate runs before sync.sh installs or stages anything, the same files
+# are compared again before the push, and the three documents say what it holds.
+_pg_ask="$(grep -n 'person-gate.sh" ask' "$AGENTS_HOME/sync.sh" | head -n 1 | cut -d: -f1)"
+_pg_setup="$(grep -n 'run_check "setup.sh"' "$AGENTS_HOME/sync.sh" | head -n 1 | cut -d: -f1)"
+_pg_add="$(grep -n 'git add -A' "$AGENTS_HOME/sync.sh" | head -n 1 | cut -d: -f1)"
+_pg_print="$(grep -n 'person-gate.sh" print' "$AGENTS_HOME/sync.sh" | tail -n 1 | cut -d: -f1)"
+_pg_push="$(grep -n 'git push -q origin' "$AGENTS_HOME/sync.sh" | head -n 1 | cut -d: -f1)"
+if [ -x "$HOOKS/person-gate.sh" ] && [ -n "$_pg_ask" ] && [ -n "$_pg_setup" ] && [ -n "$_pg_add" ] && [ -n "$_pg_print" ] && [ -n "$_pg_push" ] \
+   && [ "$_pg_ask" -lt "$_pg_setup" ] && [ "$_pg_ask" -lt "$_pg_add" ] && [ "$_pg_add" -lt "$_pg_print" ] && [ "$_pg_print" -lt "$_pg_push" ] \
+   && grep -q '/dev/tty' "$HOOKS/person-gate.sh" \
+   && grep -qF 'person-gate.sh' "$AGENTS_HOME/SECURITY.md" && grep -qF 'person-gate.sh' "$SETUP" \
+   && grep -qF 'change trust' "$RULES" && grep -qF 'person-gate: held' "$RULES"; then
+  ok "sync.sh asks the person gate before it installs or stages, compares the trust files again before the push, and the docs say so"
+else
+  bad "the person gate is not called before setup and git add in sync.sh, is not re-checked before the push, or is missing from SECURITY.md, SETUP.md, or the playbook"
 fi
 # The fifth tool is wired by a manifest entry, not by a link. A rules-link list
 # that names ~/.gemini/AGENTS.md again would bring back the second copy in $HOME.

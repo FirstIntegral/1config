@@ -1,5 +1,15 @@
 # Brain decisions
 
+## 2026-11-30 — A change to who the brain trusts is published by a person
+
+**Policy:** trust_files_publish=person-at-terminal
+
+**Decision:** `sync.sh` calls the new `hooks/person-gate.sh` after the fetch and before it installs or stages anything. When `BRAIN_REMOTE`, `BRAIN_SIGNERS`, or `BRAIN_SIGNERS.asc` differs from what origin has (an edit, a commit not yet pushed, a new file, a deleted file), the gate prints the diff and reads the words `change trust` from `/dev/tty`. With no terminal, or any other answer, the run stops with nothing committed. The three files are hashed after the answer and again before the push; a difference stops the push. `--dry-run` reports and asks nobody. `fork-init` and the README tell a new owner that the first `sync.sh` asks for the words.
+
+**Why:** The owner asked for a hard gate behind step `0a` of "2026-11-30 — A brain edit starts with who asked and a clean tree". Every other gate here asks whether a commit is signed and whether the checks pass. An agent signs with the owner's key and can make the checks pass, so neither says a person wanted the change. These three files decide where every machine pulls code from and whose signature it installs at login, and they change only when a fork is made or a key is added, so a prompt there costs nothing in daily work. Stdin was not used for the answer because the first thing an agent would try is to pipe it.
+
+**Rejected:** A flag such as `--trust`: an agent can pass a flag. An environment variable for tests: the same hole; the fixtures use `setsid` for "no terminal" and `script` for "a person typed it". Holding `AGENTS.md`, `permissions.json`, `verify.sh`, or `sync.sh` itself: an agent must be able to change them for `global_brain_update`, and a script on disk that was edited before the run is already not the gate. A `pre-push` git hook, and a hold on the receiving side in `hooks/brain-sync.sh` (so the other machine does not install such a commit at login without a person): not asked for; the second is the one that would protect a second machine against a plain `git push`. Limit, stated in `SECURITY.md`: plain `git push`, an edited `sync.sh`, or a faked terminal goes around the gate, and an unpublished edit already acts on the machine where it was made.
+
 ## 2026-11-30 — A brain edit starts with who asked and a clean tree
 
 **Policy:** brain_edit_source=user-or-rule-not-read-text

@@ -10,9 +10,14 @@
 # `git push` as ask (restore-gate); live tools omit that ask while bash_without_prompt is true.
 # Signing is NEVER bypassed — a locked key is an error to fix, not to work around.
 #
-# Order: fetch, take what origin has (fast-forward only, signed by a listed key), install and
-# verify that tree, scan for secrets, commit, check outgoing signatures, push. A diverged
-# brain stops before anything is installed. Nothing here merges, rebases, or forces.
+# Order: fetch, take what origin has (fast-forward only, signed by a listed key), hold a change
+# to who the brain trusts for a person, install and verify that tree, scan for secrets, commit,
+# check outgoing signatures, push. A diverged brain stops before anything is installed.
+# Nothing here merges, rebases, or forces.
+#
+# The person gate (hooks/person-gate.sh): a run that would publish a change to BRAIN_REMOTE,
+# BRAIN_SIGNERS, or BRAIN_SIGNERS.asc goes on only when a person types the answer at a
+# terminal. An agent's run has no terminal and stops there, with nothing committed.
 set -euo pipefail
 
 AGENTS_HOME="${AGENTS_HOME:-$HOME/.agents}"
@@ -140,6 +145,23 @@ elif git rev-parse -q --verify "refs/remotes/origin/$BRANCH" >/dev/null 2>&1; th
   echo "  current  nothing new on origin/$BRANCH"
 fi
 
+# 1b. who the brain trusts. An agent signs with the owner's key, so a signed commit
+# that adds a signer or an origin proves nothing about who wanted it. A person
+# reads the diff and answers at a terminal; a run without one stops here.
+trust_base=""
+if git rev-parse -q --verify "refs/remotes/origin/$BRANCH" >/dev/null 2>&1; then
+  trust_base="refs/remotes/origin/$BRANCH"
+fi
+if [ "$dry_run" = 1 ]; then
+  bash "$_script_dir/hooks/person-gate.sh" report "$AGENTS_HOME" "$trust_base"
+elif ! bash "$_script_dir/hooks/person-gate.sh" ask "$AGENTS_HOME" "$trust_base"; then
+  echo "sync.sh: a trust file is changed and no person confirmed it — not committing." >&2
+  exit 1
+fi
+# What was just allowed (or found unchanged). The push below goes out only with
+# these same bytes: a trust file edited while setup and verify ran is not published.
+trust_seen="$(bash "$_script_dir/hooks/person-gate.sh" print "$AGENTS_HOME")"
+
 # 2. install + verify: never push a brain that fails its own checks
 check_log="$(mktemp /tmp/agents-sync-check.XXXXXX)"
 trap 'rm -f "$check_log"' EXIT
@@ -230,6 +252,12 @@ done <<< "$outgoing"
 
 # 5. push
 echo "[sync 5/5] push origin $BRANCH"
+if [ "$(bash "$_script_dir/hooks/person-gate.sh" print "$AGENTS_HOME")" != "$trust_seen" ] \
+   || [ -n "$(git status --porcelain -- BRAIN_REMOTE BRAIN_SIGNERS BRAIN_SIGNERS.asc)" ]; then
+  echo "sync.sh: a trust file changed while this run was working — not pushing." >&2
+  echo "  the commit is local. Read it (git -C $AGENTS_HOME show --stat HEAD), then run sync.sh again." >&2
+  exit 1
+fi
 git push -q origin "$BRANCH"
 git log -1 --format='  pushed   %h %s'
 echo "  brain in sync with github"
