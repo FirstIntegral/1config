@@ -397,6 +397,8 @@ check_brain_sync() {
        note "review, then: git -C ~/.agents merge --ff-only origin/main && bash ~/.agents/setup.sh" ;;
     6) row fail "brain sync" "$out"
        note "an unsigned push to origin is not installed. Inspect: git -C ~/.agents log main..origin/main" ;;
+    7) row warn "brain sync" "$out"
+       note "a person takes this, not an agent: run '1config pull' in a terminal, read the diff, type: change trust. Then: bash ~/.agents/setup.sh" ;;
     *) row warn "brain sync" "$out" ;;
   esac
 }
@@ -666,6 +668,7 @@ setup_gate_selftest() {
   brain_sync_needs_setup 1 "brain-sync: fetch failed (offline or key not available)" && fail=1
   brain_sync_needs_setup 5 "2 behind, not pulled — abc1234 was made on github.com (web-flow signature)" && fail=1
   brain_sync_needs_setup 6 "2 behind, NOT pulled — abc1234 is unsigned" && fail=1
+  brain_sync_needs_setup 7 "2 behind, not pulled — origin changes who the brain trusts (BRAIN_SIGNERS); run in a terminal: 1config pull" && fail=1
   if [ "$fail" -ne 0 ]; then
     echo "setup-gate selftest failed" >&2
     return 1

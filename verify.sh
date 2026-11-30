@@ -2437,6 +2437,23 @@ if [ -x "$HOOKS/person-gate.sh" ] && [ -n "$_pg_ask" ] && [ -n "$_pg_setup" ] &&
 else
   bad "the person gate is not called before setup and git add in sync.sh, is not re-checked before the push, or is missing from SECURITY.md, SETUP.md, or the playbook"
 fi
+# The same hold on the way in: the login pull and sync.sh's own pull ask the gate
+# before the fast-forward, only `1config pull` may ask a person, and that command
+# installs what it took.
+_pg_in="$(grep -n 'person-gate.sh" changed-range' "$HOOKS/brain-sync.sh" | head -n 1 | cut -d: -f1)"
+_pg_ff="$(grep -n 'merge --ff-only' "$HOOKS/brain-sync.sh" | head -n 1 | cut -d: -f1)"
+_pg_sin="$(grep -n 'person-gate.sh" incoming' "$AGENTS_HOME/sync.sh" | head -n 1 | cut -d: -f1)"
+_pg_sff="$(grep -n 'git merge --ff-only' "$AGENTS_HOME/sync.sh" | head -n 1 | cut -d: -f1)"
+if [ -n "$_pg_in" ] && [ -n "$_pg_ff" ] && [ "$_pg_in" -lt "$_pg_ff" ] \
+   && [ -n "$_pg_sin" ] && [ -n "$_pg_sff" ] && [ "$_pg_sin" -lt "$_pg_sff" ] \
+   && grep -q 'brain-sync.sh" --ask' "$AGENTS_HOME/bin/1config" && grep -q 'installing what was pulled' "$AGENTS_HOME/bin/1config" \
+   && ! grep -q -- '--ask' "$AGENTS_HOME/boot-dashboard/dashboard.sh" \
+   && grep -q '^    7) row warn "brain sync"' "$AGENTS_HOME/boot-dashboard/dashboard.sh" \
+   && grep -qF 'exits 7' "$RULES" && grep -qF 'exits 7' "$SETUP" && grep -qF 'exit 7' "$AGENTS_HOME/SECURITY.md"; then
+  ok "an incoming trust change is held before the fast-forward in the login pull and in sync.sh; only 1config pull asks, and it installs what it took"
+else
+  bad "the incoming person gate is not before the fast-forward in brain-sync.sh or sync.sh, the dashboard asks, 1config pull does not ask or install, or the docs lack exit 7"
+fi
 # The fifth tool is wired by a manifest entry, not by a link. A rules-link list
 # that names ~/.gemini/AGENTS.md again would bring back the second copy in $HOME.
 _agy_lists=1

@@ -22,11 +22,21 @@
 #       (web-flow signature) — nothing pulled; review, then pull by hand
 #   6   behind or diverged, and an incoming commit is unsigned or signed by an
 #       unlisted key — nothing pulled
+#   7   behind, and an incoming commit changes who the brain trusts (BRAIN_REMOTE,
+#       BRAIN_SIGNERS, BRAIN_SIGNERS.asc) — nothing pulled. A person takes it:
+#       `1config pull` in a terminal (this script with --ask) shows the diff and
+#       asks. Without --ask, which is how the login runs it, nobody is asked.
 set -euo pipefail
 
 AGENTS_HOME="${AGENTS_HOME:-$HOME/.agents}"
 BRANCH="main"
 FETCH_TIMEOUT="${BRAIN_SYNC_FETCH_TIMEOUT:-45}"
+ask=0
+case "${1:-}" in
+  --ask) ask=1 ;;
+  '') ;;
+  *) echo "brain-sync: unknown argument: $1" >&2; exit 4 ;;
+esac
 
 git -C "$AGENTS_HOME" rev-parse --git-dir >/dev/null 2>&1 \
   || { echo "brain-sync: $AGENTS_HOME is not a git repo" >&2; exit 4; }
@@ -111,6 +121,22 @@ if [ "$gate_rc" -eq 5 ]; then
 elif [ "$gate_rc" -ne 0 ]; then
   echo "$behind behind, NOT pulled — $gate_out" >&2
   exit 6
+fi
+
+# A signed commit can still be one that an agent was talked into: the agent signs
+# with the owner's key. A change to who this brain trusts is taken by a person.
+# Everything else goes through as before.
+held="$(bash "$_script_dir/person-gate.sh" changed-range "$AGENTS_HOME" "$local_sha" "$remote_sha" | tr '\n' ' ')"
+held="${held% }"
+if [ -n "$held" ]; then
+  if [ "$ask" != 1 ]; then
+    echo "$behind behind, not pulled — origin changes who the brain trusts ($held); run in a terminal: 1config pull"
+    exit 7
+  fi
+  if ! bash "$_script_dir/person-gate.sh" incoming "$AGENTS_HOME" "$local_sha" "$remote_sha"; then
+    echo "$behind behind, not pulled — the change to who the brain trusts ($held) was not confirmed"
+    exit 7
+  fi
 fi
 
 if ! git -C "$AGENTS_HOME" merge --ff-only "$remote_sha" >/dev/null; then

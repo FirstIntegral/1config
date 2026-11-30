@@ -93,7 +93,7 @@ bash ~/.agents/bin/1config pull    # fast-forward only, and only over commits si
 bash ~/.agents/setup.sh
 ```
 
-`1config pull` is the pull the login runs (`hooks/brain-sync.sh`). A bare `git pull` skips the signature gate, so it is not the everyday command.
+`1config pull` is the pull the login runs (`hooks/brain-sync.sh`), followed by `setup.sh` when it took something: one command makes a machine current. Every signed commit arrives on its own at the next login. The one exception is a commit that changes `BRAIN_REMOTE` or `BRAIN_SIGNERS`: the login reports it and takes nothing, and `1config pull` shows the diff and asks you to type `change trust`. A bare `git pull` skips both gates, so it is not the everyday command.
 
 A commit made on github.com (a merged pull request, an edit in the browser) is not pulled at login or by `1config pull`: the signature gate holds it and the dashboard names it. After you have read it, take it by hand:
 

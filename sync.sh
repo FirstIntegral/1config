@@ -128,6 +128,11 @@ elif git rev-parse -q --verify "refs/remotes/origin/$BRANCH" >/dev/null 2>&1; th
       echo "  review, then: git -C $AGENTS_HOME merge --ff-only $remote_sha" >&2
       exit 1
     fi
+    # A signed commit that changes who the brain trusts is taken by a person as well.
+    if ! bash "$_script_dir/hooks/person-gate.sh" incoming "$AGENTS_HOME" "$local_sha" "$remote_sha"; then
+      echo "sync.sh: origin/$BRANCH changes who the brain trusts and no person confirmed it — not taken." >&2
+      exit 1
+    fi
     # A fast-forward leaves edits to other files in place and refuses an overlap.
     if ! ff_out="$(git merge --ff-only "$remote_sha" 2>&1)"; then
       echo "sync.sh: origin/$BRANCH is $behind commit(s) ahead and overlaps local edits — not committing." >&2

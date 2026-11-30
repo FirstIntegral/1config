@@ -1,5 +1,16 @@
 # Brain decisions
 
+## 2026-11-30 — A trust change is held where it arrives, and every other update arrives by itself
+
+**Policy:** trust_files_pull=person-at-terminal
+**Policy:** one_command_current=1config-pull-then-setup
+
+**Decision:** `hooks/brain-sync.sh` asks `hooks/person-gate.sh` whether the commits it is about to take change `BRAIN_REMOTE`, `BRAIN_SIGNERS`, or `BRAIN_SIGNERS.asc`. When none does, it fast-forwards as before and nobody is asked. When one does, the login pull takes nothing and exits 7, and the dashboard shows a warn with the command. `1config pull` runs the same script with `--ask`: it shows the diff, reads `change trust` from the terminal, takes the commits, and then runs `setup.sh`. `sync.sh` holds an incoming trust change in its first step the same way. The gate prints the diff to the terminal itself when its output is piped.
+
+**Why:** The owner asked for everything needed behind "2026-11-30 — A change to who the brain trusts is published by a person", and for the other machine to simply have the latest. The first gate sits in `sync.sh`, so a plain `git push` went around it and the second machine installed the result at login. Held where it arrives, the path it took does not matter. The hold is on three files that change when a fork is made or a key is added, so the automatic path is untouched for every other commit, which is nearly all of them. `1config pull` used to pull and leave the install to a second command; one command is what "simply have the latest" means when a machine was not logged in afresh.
+
+**Rejected:** Asking in the login dashboard: it runs at boot with nobody reading, and a question there blocks every other row. Holding the scripts as well (`sync.sh`, `hooks/brain-sync.sh`, the gate): each change to them would then need a person on every machine, which ends the automatic update; so a machine that has taken a commit which removes the hold no longer has it, and `SECURITY.md` says so. Skipping the held commit and taking the later ones: a fast-forward does not skip. Not done: a pull on resume or on the daily timer. The brain is pulled at graphical login only, so a machine that was suspended and not logged in afresh is current after `1config pull`.
+
 ## 2026-11-30 — A change to who the brain trusts is published by a person
 
 **Policy:** trust_files_publish=person-at-terminal

@@ -339,4 +339,73 @@ else
   fail "the gate: imported a key that BRAIN_SIGNERS does not list (exit $RC)"
 fi
 
+# --- a change to who the brain trusts is taken by a person ----------------------
+# The commit is signed by a listed key, so the signature gate passes it. The pull
+# at login still takes nothing and asks nobody. `1config pull` (--ask) asks at a
+# terminal. setsid is "no terminal"; script(1) is "a person typed it".
+bsync_ask_notty() {
+  RC=0
+  OUT="$(env AGENTS_HOME="$1/brain" GNUPGHOME="$GH" BRAIN_SIGNERS_FILE="$T/signers" \
+    setsid -w bash "$HOOKS/brain-sync.sh" --ask 2>&1)" || RC=$?
+}
+bsync_typed() {  # bsync_typed ROOT ANSWER
+  RC=0
+  OUT="$(env AGENTS_HOME="$1/brain" GNUPGHOME="$GH" BRAIN_SIGNERS_FILE="$T/signers" \
+    script -qec "bash $(printf '%q' "$HOOKS/brain-sync.sh") --ask" /dev/null <<<"$2" 2>&1)" || RC=$?
+}
+if command -v setsid >/dev/null 2>&1 && command -v script >/dev/null 2>&1; then
+  r="$(new_brain)"
+  commit "$r/seed" "$K1" "ordinary work"
+  git -C "$r/seed" push -q origin main
+  bsync "$r"
+  if [ "$RC" -eq 0 ] && printf '%s' "$OUT" | has '^fast-forwarded 1 commit' \
+     && [ "$(head_of "$r")" = "$(git -C "$r/origin.git" rev-parse main)" ]; then
+    pass "login pull: a signed commit that changes no trust file is taken with nobody asked"
+  else
+    fail "login pull: an ordinary signed commit was not taken (exit $RC: $OUT)"
+  fi
+  printf '%s\n' "$K1" "$K2" > "$r/seed/BRAIN_SIGNERS"
+  commit "$r/seed" "$K1" "add a signer"
+  commit "$r/seed" "$K1" "ordinary work after it"
+  git -C "$r/seed" push -q origin main
+  before="$(head_of "$r")"
+  bsync "$r"
+  if [ "$RC" -eq 7 ] && [ "$(head_of "$r")" = "$before" ] \
+     && printf '%s' "$OUT" | has 'BRAIN_SIGNERS' && printf '%s' "$OUT" | has '1config pull'; then
+    pass "login pull: a signed commit that changes BRAIN_SIGNERS is not taken, and the line names the command (exit 7)"
+  else
+    fail "login pull: took a commit that changes BRAIN_SIGNERS with no person (exit $RC: $OUT)"
+  fi
+  bsync_ask_notty "$r"
+  if [ "$RC" -eq 7 ] && [ "$(head_of "$r")" = "$before" ] && printf '%s' "$OUT" | has 'person-gate: held'; then
+    pass "1config pull: with no terminal the trust change is held (exit 7)"
+  else
+    fail "1config pull: took a trust change with no terminal (exit $RC: $OUT)"
+  fi
+  bsync_typed "$r" "yes"
+  if [ "$RC" -eq 7 ] && [ "$(head_of "$r")" = "$before" ]; then
+    pass "1config pull: an answer other than the two words takes nothing (exit 7)"
+  else
+    fail "1config pull: a wrong answer took the trust change (exit $RC)"
+  fi
+  # sync.sh takes what origin has in its first step: the same hold applies there.
+  RC=0
+  OUT="$(env AGENTS_HOME="$r/brain" GNUPGHOME="$GH" BRAIN_SIGNERS_FILE="$T/signers" \
+    AGENTS_UPDATE_LOCK_HELD=1 setsid -w bash "$ROOT/sync.sh" --no-setup -m fixture 2>&1)" || RC=$?
+  if [ "$RC" -ne 0 ] && [ "$(head_of "$r")" = "$before" ] && printf '%s' "$OUT" | has 'changes who the brain trusts'; then
+    pass "sync.sh: a behind brain does not take a trust change with no person"
+  else
+    fail "sync.sh: took an incoming trust change with no person (exit $RC: $OUT)"
+  fi
+  bsync_typed "$r" "change trust"
+  if [ "$RC" -eq 0 ] && [ "$(head_of "$r")" = "$(git -C "$r/origin.git" rev-parse main)" ] \
+     && grep -qx "$K2" "$r/brain/BRAIN_SIGNERS"; then
+    pass "1config pull: the two words typed at a terminal take the trust change and what came after it"
+  else
+    fail "1config pull: a person at a terminal could not take the trust change (exit $RC: $OUT)"
+  fi
+else
+  fail "the person-gate fixtures need setsid and script (util-linux)"
+fi
+
 [ "$fails" -eq 0 ]
