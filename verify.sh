@@ -3806,10 +3806,14 @@ fi
 
 # A dry run changes nothing: an empty home stays empty and this tree is untouched,
 # while the output still shows the config it would write and the links it would make.
+# System directories only. A mise shim named python3, with rust pinned in the
+# user config, installs a toolchain under the empty home the moment it runs.
+_sys_path="/usr/local/sbin:/usr/local/bin:/usr/bin:/bin"
 _dh="$(mktemp -d -p "$VTMP")"
 _tree_before="$(git -C "$AGENTS_HOME" status --porcelain 2>/dev/null || true)"
 _rc=0
 env -u XDG_CONFIG_HOME -u AGENTS_UPDATE_LOCK_HELD HOME="$_dh" AGENTS_HOME="$AGENTS_HOME" \
+  PATH="$_sys_path" \
   bash "$AGENTS_HOME/setup.sh" --dry-run >"$VTMP/dry.out" 2>&1 || _rc=$?
 _tree_after="$(git -C "$AGENTS_HOME" status --porcelain 2>/dev/null || true)"
 if [ "$_rc" -eq 0 ] && [ -z "$(find "$_dh" -mindepth 1 | head -n 1)" ] \
@@ -3974,8 +3978,8 @@ printf '%s\n' '# Forks we contribute back to.' 'Upstream/tool Parent/tool' > "$_
 printf '%s\n' '# Rules' '' 'This tree is **1config**. The GitHub repo is `Upstream/brain` (`git@git.example.test:Upstream/brain.git`, `https://git.example.test/Upstream/brain.git`). On this machine the checkout is `~/.agents/`.' > "$_fk/brain/AGENTS.md"
 printf '%s\n' '[user]' '	name = fork owner' '	email = owner@fixture.invalid' '	signingkey = '"$_k1" \
   '[init]' '	defaultBranch = main' '[commit]' '	gpgsign = true' > "$_fk/gitconfig-signed"
-_fk_plain() { env -u GPG_SIGNING_KEY HOME="$_fk/home" GIT_CONFIG_GLOBAL="$VTMP/gitconfig" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="$_gh" "$@"; }
-_fk_signed() { env -u GPG_SIGNING_KEY HOME="$_fk/home" GIT_CONFIG_GLOBAL="$_fk/gitconfig-signed" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="$_gh" "$@"; }
+_fk_plain() { env -u GPG_SIGNING_KEY HOME="$_fk/home" GIT_CONFIG_GLOBAL="$VTMP/gitconfig" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="$_gh" PATH="$_sys_path" "$@"; }
+_fk_signed() { env -u GPG_SIGNING_KEY HOME="$_fk/home" GIT_CONFIG_GLOBAL="$_fk/gitconfig-signed" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="$_gh" PATH="$_sys_path" "$@"; }
 mkdir -p "$_fk/home"
 _fk_plain git -C "$_fk/brain" init -q -b main
 _fk_plain git -C "$_fk/brain" add -A
@@ -4051,6 +4055,7 @@ _pfh="$(mktemp -d -p "$VTMP")"
 _rc=0
 env -u XDG_CONFIG_HOME -u AGENTS_UPDATE_LOCK_HELD -u GPG_SIGNING_KEY HOME="$_pfh" AGENTS_HOME="$AGENTS_HOME" \
   GIT_CONFIG_GLOBAL="$VTMP/gitconfig" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="$_pfh/no-keyring" \
+  PATH="$_sys_path" \
   bash "$AGENTS_HOME/setup.sh" --preflight >"$VTMP/pf-setup.out" 2>&1 || _rc=$?
 if [ "$_rc" -eq 1 ] && grep -q '^\[0b\] preflight' "$VTMP/pf-setup.out" \
    && grep -q 'Nothing on this machine was changed' "$VTMP/pf-setup.out" \

@@ -155,6 +155,10 @@ def self_test() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         home = pathlib.Path(tmp)
+        # /etc/profile puts /usr/bin on the login PATH, so a distro package
+        # (Omarchy ships /usr/bin/opencode) would satisfy command -v and the
+        # vendor-dir case would never run. This home's own profile is the PATH.
+        (home / ".profile").write_text('PATH="$HOME/bin"\nexport PATH\n')
 
         path = resolve("opencode", home)
         ver = version("opencode", path, home)
