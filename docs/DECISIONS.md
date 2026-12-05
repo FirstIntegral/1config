@@ -1229,3 +1229,11 @@ Simple `create_project <name>` commands resolve to `~/Projects/<name>`. Explicit
 **Why:** `9950d8b` and `280af30` were committed by `GitHub <noreply@github.com>`. This keyring had no public key, so `%G?` was `E` and the boot slip read `verify FAIL`. `sync.sh` will not commit while verify fails, so a new local signature cannot clear that row. GitHub's API already reports both commits verified. Importing the public key makes the existing signatures checkable. The file in the repo is the pin.
 
 **Rejected:** Rewriting those commits and force-pushing `main`. Accepting `sig=E`. Setting ultimate trust on GitHub's key. Downloading the key on every `setup.sh` run.
+
+## 2026-12-05 — Fix button opens Claude, not Grok
+
+**Decision:** The 1config panel's fix action (`f`, the footer chip, and the detail button) opens `claude` in `~/.agents`, labelled Fix with Claude. Panel.qml runs `omarchy-launch-tui --title=claude sh -c 'cd "$1" && exec claude "$2"'` with the fault lines as the first prompt. This replaces the grok launch from "2026-10-14 — OpenCode skill list, and Fix with Grok".
+
+**Why:** The owner asked for Claude as the default agent for 1config fixes. Claude Code has no `--cwd` flag, and `omarchy-launch-tui` opens in the shell's `$PWD`, so a `cd` wrapper sets the working directory. `--title=claude` keeps the window title the agent's name instead of `sh`.
+
+**Rejected:** Reading Omarchy's default agent (`omarchy-default-agent`) at click time: the prompt and flags differ per harness, and the owner named Claude. Keeping grok as a fallback when claude is missing: the vitals already check that `claude` is on `PATH`.

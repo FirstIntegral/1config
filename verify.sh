@@ -3423,14 +3423,15 @@ if grep -q 'signal detailRequested' "$PLUGIN/Vitals.qml" \
 else
   bad "1config vitals detail-on-click missing (Vitals.qml/Panel.qml/usage.py)"
 fi
-if grep -q 'function askGrok' "$PLUGIN/Panel.qml" \
+if grep -q 'function askClaude' "$PLUGIN/Panel.qml" \
    && grep -q 'omarchy-launch-tui' "$PLUGIN/Panel.qml" \
-   && grep -q 'Fix with Grok' "$PLUGIN/Panel.qml" \
+   && grep -q 'Fix with Claude' "$PLUGIN/Panel.qml" \
+   && grep -q 'exec claude' "$PLUGIN/Panel.qml" \
    && grep -q 'org.firstintegral.1config.fix' "$PLUGIN/Panel.qml" \
    && grep -q 'verify aborted' "$BD/dashboard.sh"; then
-  ok "1config Fix with Grok opens the fault, and a verify abort is named"
+  ok "1config Fix with Claude opens the fault, and a verify abort is named"
 else
-  bad "1config Fix with Grok button missing, or the dashboard still says verify FAIL (0)"
+  bad "1config Fix with Claude button missing, or the dashboard still says verify FAIL (0)"
 fi
 if grep -q 'function refreshAll' "$PLUGIN/Service.qml" \
    && grep -q 'service.refreshAll()' "$PLUGIN/Panel.qml" \

@@ -272,7 +272,7 @@ const PAGES = [
       'On Omarchy machines, setup.sh installs omarchy-plugin/firstintegral.1config/ into ~/.config/omarchy/plugins/ and registers the ring mark icon on the right side of the bar (paired with FirstIntegral/omarchy-dots and the Vigil rm-root guard plugin).',
       'Clicking the ring icon opens a 760x820 Brain HUD anchored under the bar, starting on the Vitals page (key v) with the Spend page one key away (key s).',
       'The Vitals board runs 18 live local checks: checkout files, clean worktree, BRAIN_REMOTE match, HEAD vs origin/main, 4 rules symlinks, permissions, hooks, scaffolds, boot slip, both guards, autostart, machine-notes, 4 CLIs, TeX, Lean, GPG signing, and plugin sync.',
-      'Any failed vital turns the verdict to fault and pulses the bar dot; clicking a fault tile opens its detail lines, and pressing f (or Fix with Grok) launches a terminal running grok in ~/.agents pre-loaded with those exact fault lines.',
+      'Any failed vital turns the verdict to fault and pulses the bar dot; clicking a fault tile opens its detail lines, and pressing f (or Fix with Claude) launches a terminal running claude in ~/.agents pre-loaded with those exact fault lines.',
       'The Spend view (usage.py) does precision local token & cost accounting: sums OpenCode SQLite step-finish parts (input+output+reasoning+cache.read+cache.write + $ cost, avoiding session-table double-counting), sums 4 Claude token buckets, keeps Grok creditUsagePercent on 0-100 (so 1.0% never rescales to 100%), and base32-decodes Grok Bot .blob stems while dropping slices whose nextResetMs passed during hibernation.',
     ],
     snippetTitle: 'Omarchy HUD controls (firstintegral.1config)',

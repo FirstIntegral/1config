@@ -74,7 +74,7 @@ Panel {
   }
   function refreshLimits() { if (root.service) root.service.refreshLimits() }
 
-  // Non-ok vitals, one block the Fix button can hand to grok.
+  // Non-ok vitals, one block the Fix button can hand to claude.
   function faultLines() {
     var lines = []
     var vitals = root.brain.vitals || []
@@ -89,7 +89,7 @@ Panel {
   }
   readonly property bool canFix: root.revision >= 0 && faultLines().length > 0
 
-  function askGrok() {
+  function askClaude() {
     var lines = []
     if (root.detailOpen && root.detailLines.length) {
       lines.push(String(root.detailTitle || "Fault")
@@ -106,8 +106,8 @@ Panel {
     Quickshell.execDetached([
       "omarchy-launch-tui",
       "--app-id=org.firstintegral.1config.fix",
-      "grok",
-      "--cwd",
+      "--title=claude",
+      "sh", "-c", 'cd "$1" && exec claude "$2"', "_",
       home + "/.agents",
       prompt
     ])
@@ -199,7 +199,7 @@ Panel {
     }
     else if (t === "q" || t === "Q" || t === "a" || t === "A") root.showQuiet = !root.showQuiet
     else if (t === "m" || t === "M") root.showModels = !root.showModels
-    else if ((t === "f" || t === "F") && root.canFix) root.askGrok()
+    else if ((t === "f" || t === "F") && root.canFix) root.askClaude()
   }
 
   readonly property var panelBorder: {
@@ -972,7 +972,7 @@ Panel {
                 Text {
                   id: fixLabel
                   anchors.centerIn: parent
-                  text: "Fix with Grok"
+                  text: "Fix with Claude"
                   color: root.contentForeground
                   font.family: root.proseFamily
                   font.pixelSize: Style.font.title
@@ -981,7 +981,7 @@ Panel {
                 MouseArea {
                   anchors.fill: parent
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: root.askGrok()
+                  onClicked: root.askClaude()
                 }
               }
               Text {
