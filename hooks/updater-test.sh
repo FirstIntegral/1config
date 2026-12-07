@@ -68,6 +68,42 @@ else
   fail "updater: the fixture run did not reach both tool updates ($(tail -n 3 "$h/upd/update-apps.log" 2>/dev/null | tr '\n' ' '))"
 fi
 
+# --- update-apps.sh: a CLI from a distro package is the package manager's -------
+# pacman (Omarchy) or dpkg (Ubuntu) owns the binary. The stub package manager
+# sits in ~/.local/bin, which the updater puts ahead of /usr/bin.
+for pm in pacman dpkg-query; do
+  h3="$T/home-$pm"
+  mkdir -p "$h3/.opencode/bin" "$h3/.grok/bin" "$h3/.local/bin" "$h3/upd"
+  for t in opencode grok; do
+    printf '#!/bin/sh\ncase "$1" in upgrade|update) : > "$HOME/%s-ran" ;; *) echo 1.0.0 ;; esac\n' "$t" > "$h3/.$t/bin/$t"
+    chmod +x "$h3/.$t/bin/$t"
+  done
+  if [ "$pm" = pacman ]; then
+    printf '#!/bin/sh\ncase "$2" in */grok) echo grok-cli ;; */opencode) echo opencode ;; *) exit 1 ;; esac\n' > "$h3/.local/bin/pacman"
+  else
+    printf '#!/bin/sh\ncase "$2" in */grok) echo "grok-cli: $2" ;; */opencode) echo "opencode: $2" ;; *) exit 1 ;; esac\n' > "$h3/.local/bin/dpkg-query"
+  fi
+  chmod +x "$h3/.local/bin/$pm"
+  env -i HOME="$h3" PATH=/usr/bin:/bin UPD_INSTALL_DIR="$h3/upd" AGENTS_HOME="$h3/brain" TIMEOUT_DEFAULT=20 \
+    bash "$ROOT/updater/update-apps.sh" >/dev/null 2>&1
+  if [ ! -e "$h3/grok-ran" ] && [ ! -e "$h3/opencode-ran" ] \
+     && grep -q 'grok from distro package grok-cli — skip' "$h3/upd/update-apps.log" 2>/dev/null \
+     && grep -q 'opencode from distro package opencode — skip' "$h3/upd/update-apps.log" 2>/dev/null; then
+    pass "updater: grok and opencode owned by a $pm package are left to the package manager"
+  else
+    fail "updater: ran a tool's own updater on a $pm-owned binary ($(grep -E 'grok|opencode' "$h3/upd/update-apps.log" 2>/dev/null | tail -n 4 | tr '\n' ' '))"
+  fi
+  rc=0
+  env -i HOME="$h3" PATH=/usr/bin:/bin UPD_INSTALL_DIR="$h3/upd" AGENTS_HOME="$h3/brain" \
+    bash "$ROOT/updater/update-apps.sh" --needs-net >/dev/null 2>&1 || rc=$?
+  # A system-wide claude is a direct CDN update, so it may still need the network.
+  if [ "$rc" -eq 3 ] || { [ "$rc" -eq 0 ] && PATH=/usr/local/bin:/usr/bin:/bin command -v claude >/dev/null 2>&1; }; then
+    pass "updater: --needs-net does not wait on the network for $pm-owned grok and opencode"
+  else
+    fail "updater: --needs-net exited $rc with only $pm-owned grok and opencode"
+  fi
+done
+
 # --- scheduler.sh: the person's own crontab lines stay as they are --------------
 s="$T/sched"
 mkdir -p "$s/bin" "$s/home"

@@ -48,9 +48,31 @@ mise_managed opencode && MANAGED_opencode=1
 mise_managed grok && MANAGED_grok=1
 mise_managed claude && MANAGED_claude=1
 
-# A tool this script would upgrade itself: installed outside mise.
-direct_opencode() { [ "$MANAGED_opencode" = 0 ] && command -v opencode >/dev/null 2>&1; }
-direct_grok()     { [ "$MANAGED_grok" = 0 ] && command -v grok >/dev/null 2>&1; }
+# The distro package that owns the binary this run would update, or nothing.
+# pacman or dpkg updates such a CLI. Its own updater refuses there: grok-cli
+# says "npm was not found on your PATH", and opencode says "Could not detect
+# the installation method". Each of those failed every boot.
+distro_owner() {
+  local p owner=""
+  p="$(command -v "$1" 2>/dev/null)" || return 1
+  p="$(readlink -f "$p" 2>/dev/null || printf '%s' "$p")"
+  if command -v pacman >/dev/null 2>&1; then
+    owner="$(pacman -Qqo "$p" 2>/dev/null | head -1)"
+  fi
+  if [ -z "$owner" ] && command -v dpkg-query >/dev/null 2>&1; then
+    owner="$(dpkg-query -S "$p" 2>/dev/null | head -1 | cut -d: -f1)"
+  fi
+  [ -n "$owner" ] || return 1
+  printf '%s\n' "$owner"
+}
+DISTRO_opencode=""; DISTRO_grok=""
+[ "$MANAGED_opencode" = 1 ] || DISTRO_opencode="$(distro_owner opencode || true)"
+[ "$MANAGED_grok" = 1 ] || DISTRO_grok="$(distro_owner grok || true)"
+
+# A tool this script would upgrade itself: installed outside mise and outside
+# a distro package.
+direct_opencode() { [ "$MANAGED_opencode" = 0 ] && [ -z "$DISTRO_opencode" ] && command -v opencode >/dev/null 2>&1; }
+direct_grok()     { [ "$MANAGED_grok" = 0 ] && [ -z "$DISTRO_grok" ] && command -v grok >/dev/null 2>&1; }
 direct_claude()   { [ "$MANAGED_claude" = 0 ] && { command -v claude >/dev/null 2>&1 || [ -d "$CLAUDE_VERSIONS_DIR" ]; }; }
 
 # --- GitHub token (raises unauth 60/hr → 5000/hr; opencode upgrade hits api.github.com) ---
@@ -391,6 +413,8 @@ clean_incomplete_claude
 # --- opencode ---
 if [ "$MANAGED_opencode" = 1 ]; then
   echo "[$(ts)] opencode mise-managed — skip direct upgrade (mise cadence applies)" >> "$LOG"
+elif [ -n "$DISTRO_opencode" ]; then
+  echo "[$(ts)] opencode from distro package $DISTRO_opencode — skip direct upgrade (package manager cadence applies)" >> "$LOG"
 elif command -v opencode >/dev/null 2>&1; then
   echo "[$(ts)] -> opencode upgrade" >> "$LOG"
   if load_github_token; then
@@ -444,6 +468,8 @@ fi
 # --- grok ---
 if [ "$MANAGED_grok" = 1 ]; then
   echo "[$(ts)] grok mise-managed — skip direct update (mise cadence applies)" >> "$LOG"
+elif [ -n "$DISTRO_grok" ]; then
+  echo "[$(ts)] grok from distro package $DISTRO_grok — skip direct update (package manager cadence applies)" >> "$LOG"
 elif command -v grok >/dev/null 2>&1; then
   echo "[$(ts)] -> grok update" >> "$LOG"
   if timeout "$TIMEOUT_DEFAULT" grok update >>"$LOG" 2>&1 9>&-; then

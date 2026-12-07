@@ -1237,3 +1237,11 @@ Simple `create_project <name>` commands resolve to `~/Projects/<name>`. Explicit
 **Why:** The owner asked for Claude as the default agent for 1config fixes. Claude Code has no `--cwd` flag, and `omarchy-launch-tui` opens in the shell's `$PWD`, so a `cd` wrapper sets the working directory. `--title=claude` keeps the window title the agent's name instead of `sh`.
 
 **Rejected:** Reading Omarchy's default agent (`omarchy-default-agent`) at click time: the prompt and flags differ per harness, and the owner named Claude. Keeping grok as a fallback when claude is missing: the vitals already check that `claude` is on `PATH`.
+
+## 2026-12-07 — Updater leaves distro-packaged Grok and OpenCode to the package manager
+
+**Decision:** `updater/update-apps.sh` asks `pacman -Qqo`, then `dpkg-query -S`, who owns the resolved `grok` and `opencode` binaries. A binary owned by a package is skipped with a `from distro package <name> — skip` log line, like a mise-managed one, and `--needs-net` does not count it. Claude keeps its CDN path.
+
+**Why:** On the Omarchy desktop `grok` is pacman `grok-cli` (`/usr/bin/grok`, `GROK_DISABLE_AUTOUPDATER=1`) and `opencode` is pacman `opencode`. Every boot `grok update` failed with `npm was not found on your PATH` and `opencode upgrade` with `Could not detect the installation method`, so the dashboard's tool-updates row stayed a warn. The laptop's vendor installs never hit it.
+
+**Rejected:** Putting mise's node on the updater PATH (`grok update` would then npm-install a second copy that shadows the package). Running `sudo pacman -S` from cron (needs root, and system upgrades belong to the person). Treating the failure as a soft skip by matching its error text (brittle across versions).
