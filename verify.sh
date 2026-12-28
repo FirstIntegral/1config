@@ -1454,6 +1454,11 @@ for path in block:
 for path in passes:
     if env_re.search(path) or git_re.search(path):
         why.append(f"the patterns block {path}")
+# The four Cloudflare defaults are set by the agent, so the calls must be there.
+cf = re.search(r"^## Cloudflare[^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+for needle in ('"value": "strict"', '"proxied": true', 'settings/always_use_https', '"fight_mode": true'):
+    if not cf or needle not in cf.group(1):
+        why.append(f"the Cloudflare section lacks the default {needle}")
 # A public file: no address and no domain of a real server.
 for ip in set(re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", text)):
     if ip != "127.0.0.1":
@@ -1487,7 +1492,7 @@ for rel in ("README.md", "SETUP.md", os.path.join("playbooks", "create-project.m
 print("; ".join(why))
 sys.exit(1 if why else 0)
 PYVPS
-)" && ok "vps-sites: four servers carry the same two patterns, the path table holds, no real server is named, no script runs it" \
+)" && ok "vps-sites: four servers carry the same two patterns, the path table holds, the four Cloudflare defaults are there, no real server is named, no script runs it" \
    || bad "playbooks/vps-sites.md: $_vps_out"
 
 echo "[rule oracles]"

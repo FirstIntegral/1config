@@ -141,6 +141,7 @@ These are **this repo's** choices. Other people often want the opposite. They ar
 | Paper author block | `git config user.name` and `user.email` | No personal name in the shared rules or the paper template. | Set those two git configs. Empty means stop and ask. |
 | Remote check | URLs in `BRAIN_REMOTE` | `sync.sh`, `verify.sh`, and boot sync refuse any other origin. | Forks: `1config fork-init` rewrites `BRAIN_REMOTE`, `BRAIN_SIGNERS`, `NOTES_REMOTE`, and `fork-parents.txt` from your origin and your signing key. The scripts stay. |
 | Incoming commits | Signed by a key in `BRAIN_SIGNERS`, or this machine's signing key | Login installs what it pulls. A push credential alone must not become code. A commit made on github.com waits for a manual pull. | Add a fingerprint to `BRAIN_SIGNERS` (GitHub's web-flow key too, if you accept that trade). |
+| Cloudflare, for a site on a VPS | The agent sets proxied DNS, SSL Full (strict), Always Use HTTPS, and Bot Fight Mode | One standard for every site, so a deploy does not wait for the same answer each time. Only when the domain is on Cloudflare. | Write the exception in your private project file, or under `vps` in `local.json`: it wins over the playbook. |
 | Secret scan | On before every brain commit and every checkpoint | Token shapes and private keys stop the commit. `gitleaks` joins in when installed. | Mark a fixture line `gitleaks:allow`. |
 
 Caveman wording in `AGENTS.md` is from [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) (Apache-2.0, Copyright 2026 Julius Brussee): never drop not, never, no, or only; 20 words maximum per sentence; quote code, paths, and errors exactly.
@@ -157,7 +158,7 @@ Two lines in `AGENTS.md` are from [DietrichGebert/ponytail](https://github.com/D
 - Requests for `.env` files and for `.git` answer 403 at any depth and in any letter case. `/.well-known/` and paths like `/environment` still work.
 - Before a deploy it compares the server's config with the project's copy, backs it up, and leaves every other site on the server as it is. It records the status of every site before and after, validates, reloads gracefully, and restores the backup when a site breaks.
 - HTTP redirects to HTTPS except under `/.well-known/`, four security headers are set, and only the public directory is uploaded: no `.env`, `.git`, database, backup, or private key.
-- Cloudflare is optional. The agent recommends proxied DNS, SSL Full (strict), Always Use HTTPS, and Bot Fight Mode, and changes no DNS or CDN setting without your yes.
+- Cloudflare is optional. When your domain is on it, the agent sets four defaults: the site's DNS records proxied, SSL Full (strict) once the origin has a valid certificate, Always Use HTTPS, and Bot Fight Mode. It reads the old values first. Every other DNS or CDN change waits for your yes.
 
 Your server's address, paths, domains, and exceptions stay in your own untracked project file, or under key `vps` in gitignored `local.json`. They do not belong in a fork of this repo. Each server's lines were run in a container of that server against 20 paths that must be blocked and 10 that must pass; `verify.sh` re-checks the two patterns on every run.
 

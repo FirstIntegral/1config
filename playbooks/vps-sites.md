@@ -15,7 +15,7 @@ An exception written there wins over this file for that site. Write a new fact t
 
 ## What needs a yes
 
-A site or a deploy the user asked for covers that site's files, that site's config, and the lines that register the site with the server. Each of these waits for a yes that names it: a change to another site, to the firewall, to a package, to DNS or CDN settings; `rsync --delete` or any removal on the server; a restart that is not graceful.
+A site or a deploy the user asked for covers that site's files, that site's config, the lines that register the site with the server, and the Cloudflare defaults below. Each of these waits for a yes that names it: a change to another site, to the firewall, to a package, to any other DNS or CDN setting; `rsync --delete` or any removal on the server; a restart that is not graceful.
 
 ## Steps
 
@@ -27,7 +27,8 @@ A site or a deploy the user asked for covers that site's files, that site's conf
 6. **Give the site its three parts:** the block rules, the HTTPS redirect, and the security headers. A new site has them from the start. An existing site gets the parts it lacks at its next deploy. A rule or header the site already has, with another value, stays. The project's copy of the config carries the same lines.
 7. **Ship only the public directory** ("What goes to the web root", below).
 8. **Validate, reload, check** (below). Restore the backup when a site breaks.
-9. **Write it down.** The private file holds the SSH alias, the web server, the config path on the server and in the project, the backup directory, the validate and reload commands, the other sites with the status each must show, and each exception the user granted. A choice (a CSP source, a header value) is an ADR in `docs/DECISIONS.md`, without the address.
+9. **On Cloudflare, set its defaults** ("Cloudflare", below), then check every site again.
+10. **Write it down.** The private file holds the SSH alias, the web server, the config path on the server and in the project, the backup directory, the validate and reload commands, the other sites with the status each must show, and each exception the user granted. A choice (a CSP source, a header value) is an ADR in `docs/DECISIONS.md`, without the address.
 
 ## Block rules
 
@@ -195,11 +196,19 @@ curl -sI "$d/" | grep -i -E '^(x-content-type-options|x-frame-options|referrer-p
 
 ## Cloudflare (optional)
 
-Only when the user's notes or the user say the domain is on Cloudflare. Recommend these four, with the reason, and change none of them without a yes:
+Only when the user's notes or the user say the domain is on Cloudflare. Then these are the defaults, and you set them. They are part of the site, not a suggestion.
 
-- The site's DNS records proxied. The origin address is hidden, and the three below need it.
-- SSL/TLS mode Full (strict): TLS to the origin, with the certificate checked. The origin needs a certificate from a public authority or a Cloudflare Origin CA one. Flexible is plain HTTP to the origin, and the redirect loops.
-- Always Use HTTPS on.
-- Bot Fight Mode on. It can challenge the user's own scripts and monitors: say so.
+1. **A certificate on the origin, first.** From a public authority, or a Cloudflare Origin CA one. It is in date and has the site's hostname in it. Check it on the server itself with the `--resolve` command below.
+2. **SSL/TLS mode Full (strict):** `PATCH /zones/<zone>/settings/ssl` with `{"value": "strict"}`. The value `full` does not check the certificate. `flexible` is plain HTTP to the origin, and the redirect loops.
+3. **The site's DNS records proxied:** `PATCH /zones/<zone>/dns_records/<record>` with `{"proxied": true}`. Only the names this site serves. A record for mail, SSH, or another service stays as it is.
+4. **Always Use HTTPS on:** `PATCH /zones/<zone>/settings/always_use_https` with `{"value": "on"}`.
+5. **Bot Fight Mode on:** `PUT /zones/<zone>/bot_management` with `{"fight_mode": true}`.
 
-When a firewall admits only the CDN, test the origin from the server itself: `curl -sk -o /dev/null -w '%{http_code}\n' --resolve example.com:443:127.0.0.1 https://example.com/.env`. Another CDN or DNS host follows the same rule: no change without a yes.
+- Numbers 2, 4, and 5 are settings of the whole zone. Read each old value first and write it in the private file. After the change, check every site of the zone.
+- Under Full (strict), an origin certificate that fails the check shows visitors error 526. Put the old mode back, then repair the certificate.
+- Bot Fight Mode adds a script to every HTML page, loaded from `/cdn-cgi/challenge-platform/`, so the CSP must allow scripts from the site's own origin. It can challenge API and app traffic, and a WAF rule cannot skip it. Check the pages again, and tell the user it is on.
+- The API token is where the private file says. It needs DNS, Zone Settings, and Bot Management write. Do not print it, and do not copy it into the project. With no token, say that the four are not set, and name them.
+- An exception in the private file wins, for example a site that keeps Bot Fight Mode off.
+- Every other DNS or CDN change waits for a yes. Another CDN has no defaults in this file.
+
+When a firewall admits only the CDN, test the origin from the server itself: `curl -sk -o /dev/null -w '%{http_code}\n' --resolve example.com:443:127.0.0.1 https://example.com/.env`.
