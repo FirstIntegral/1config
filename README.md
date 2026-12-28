@@ -149,6 +149,18 @@ Two lines in `AGENTS.md` are from [DietrichGebert/ponytail](https://github.com/D
 
 `explain_thing` does not replace caveman. It writes gitignored `explain/brief.md` and `explain/diagram.svg` in 80% STE. `explain/page.html` is only when you ask for a page.
 
+### Websites on a VPS
+
+[`playbooks/vps-sites.md`](playbooks/vps-sites.md) is what an agent reads before it creates, configures, or deploys a website that a VPS serves, in any project folder. It is text only: `setup.sh` installs nothing for it and connects to no server, so a machine with no VPS gets one more row in the playbook table and nothing else.
+
+- The agent finds your server from the project's `AGENTS.md`, your private machine-notes, or `~/.ssh/config`, and asks when that is not clear. It adapts the rules to OpenLiteSpeed, nginx, Apache, or Caddy.
+- Requests for `.env` files and for `.git` answer 403 at any depth and in any letter case. `/.well-known/` and paths like `/environment` still work.
+- Before a deploy it compares the server's config with the project's copy, backs it up, and leaves every other site on the server as it is. It records the status of every site before and after, validates, reloads gracefully, and restores the backup when a site breaks.
+- HTTP redirects to HTTPS except under `/.well-known/`, four security headers are set, and only the public directory is uploaded: no `.env`, `.git`, database, backup, or private key.
+- Cloudflare is optional. The agent recommends proxied DNS, SSL Full (strict), Always Use HTTPS, and Bot Fight Mode, and changes no DNS or CDN setting without your yes.
+
+Your server's address, paths, domains, and exceptions stay in your own untracked project file, or under key `vps` in gitignored `local.json`. They do not belong in a fork of this repo. Each server's lines were run in a container of that server against 20 paths that must be blocked and 10 that must pass; `verify.sh` re-checks the two patterns on every run.
+
 Canonical permission file: [`permissions.json`](permissions.json). Comments in that file are part of the spec.
 
 ## What `setup.sh` replaces on your machine
@@ -169,6 +181,7 @@ Run `bash ~/.agents/setup.sh --dry-run` first: it prints all of this for your ma
 - No `apt` / `pacman` / `omarchy pkg` (prints the line, you run it).
 - No CLI download for grok/claude/opencode.
 - No elan/Lean download (`hooks/install-elan.sh` is the install path; setup only probes).
+- No change to any server. `playbooks/vps-sites.md` is text for an agent; `setup.sh` reads no server address and opens no connection to one.
 - No Android SDK download. When a project needs one, the only root is `$HOME/Android/Sdk`. If `$HOME/Android/Sdk` is absent, stop and name the path. Do not `mkdir` it. Do not run `sdkmanager`. Do not download command-line tools or platforms.
 - No GPG key generation, no passphrase prompt, and no stored passphrase. git calls `gpg` itself. Agents commit with nobody at the keyboard, so use a signing key with no passphrase, or one that gpg-agent already holds; `bash ~/.agents/hooks/gpg-sign-check.sh` says which state the machine is in.
 - No `gh auth login`.
@@ -215,7 +228,7 @@ A few examples of the mechanical guards in this repo so nothing silently drifts 
   - Extracts fractions (`100/135`), decimals (`0.212`), percents (`45%`), scientific notation (`1.2e3`), en-dash result pairs (`13--2`), and 3+ digit integers, ignoring single-hyphen IDs (`02-23-20174`). A number from 1900 to 2099 is checked like any other; a year the prose names gets an `allow-year=` line in `digit-refuse.cfg`.
   - Classifies every character into `prose`, `table`, `caption`, `mask` (`\TODO{...}`), or `skip`: every measurement token in `prose` must match a `table` or `caption` token in scope character-for-character, and `pdftotext -layout` verifies nothing in `digit-refuse.deny` rendered into `main.pdf`. Passing `--fuzzy`, `--near`, `--llm`, or `--repo` exits `2` immediately.
 - **Context budget & zero double-injection (`hooks/load-project-agents.sh`):**
-  - Global `AGENTS.md` is what every session loads: the hard rules and a table of triggers, about 17 KB (roughly 0.4% of a 1M-token window). `verify.sh` fails above 24,000 bytes. The body of each trigger is a file under `playbooks/` that an agent reads when the trigger fires.
+  - Global `AGENTS.md` is what every session loads: the hard rules and a table of triggers, about 18 KB (roughly 0.4% of a 1M-token window). `verify.sh` fails above 24,000 bytes. The body of each trigger is a file under `playbooks/` that an agent reads when the trigger fires.
   - Claude Code `2.1.277+` loads project `AGENTS.md` natively unless a project `CLAUDE.md` suppresses it. To prevent injecting the file twice into the context window, the `SessionStart` hook checks `claude --version`, `pluginConfigs` instruction mode, and parent dirs for suppressing `CLAUDE.md` files — printing `AGENTS.md` (capped at `AGENTS_CAP=20480` bytes) only when native loading will not happen.
 - **Dual-signal staleness & retired token bans (`hooks/watch-stale.sh`, `hooks/kill-tokens.deny`):**
   - `watch-stale.sh` declares `STALE` only when **both** log growth is 0 bytes and `/proc/<pid>/stat` fields 14 to 17 (`utime`, `stime`, `cutime`, `cstime`, parsed after the last `)` in `comm`), summed over the pid and its descendants, use `<1s` CPU over the 10-minute window.

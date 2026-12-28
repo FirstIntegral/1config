@@ -179,6 +179,7 @@ When a row's condition is true, read that file in full before you act. Do not ac
 | A signed commit fails | `~/.agents/playbooks/signing.md` |
 | A command prompts that should not, or a permission rule has to change | `~/.agents/playbooks/permissions.md` |
 | The task needs TeX, Lean, or the Android SDK | `~/.agents/playbooks/toolchains.md` |
+| You create, configure, or deploy a website that a VPS serves, in any project folder | `~/.agents/playbooks/vps-sites.md` |
 | The user asks for many agents that talk to each other | `~/.agents/playbooks/herd-boards.md` |
 | The topic is the bar widget, the spend page, or the vitals page | `~/.agents/playbooks/omarchy-plugin.md` |
 | The topic is the boot dashboard, the close slip, or the login pull | `~/.agents/playbooks/boot-dashboard.md` |
@@ -203,6 +204,7 @@ Applies only under **`~/Projects/sites/<site>/`** (public site repos). Not other
 - `AGENTS.md` must be in that site's **`.gitignore`** (with `CLAUDE.md` if present). **Never commit** site agent rules to GitHub. `checkpoint.sh` exits 20 there when either file is tracked or not ignored.
 - `docs/DECISIONS.md` **is** committed (shareable product/architecture rationale).
 - Session files stay gitignored like everywhere else.
+- Server config and deploys of a site on a VPS: `~/.agents/playbooks/vps-sites.md`.
 - Non-site projects: **do** commit `AGENTS.md` by default (team/shareable conventions).
 
 When `create_project` lands under `~/Projects/sites/`, merge the usual session ignore lines **and** add `AGENTS.md` + `CLAUDE.md` to `.gitignore`.

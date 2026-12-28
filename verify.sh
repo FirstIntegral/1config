@@ -1407,6 +1407,89 @@ if git -C "$AGENTS_HOME" rev-parse --git-dir >/dev/null 2>&1; then
   [ -z "$_pb_untracked" ] && ok "every playbook is tracked" || bad "untracked playbook(s): $_pb_untracked"
 fi
 
+echo "[vps-sites]"
+# playbooks/vps-sites.md is text an agent acts on against a live server, so its
+# rules are checked as rules: each server's section carries the same two
+# patterns in a case-insensitive form, the patterns block and pass the paths the
+# file says they do, the public file names no real server, and nothing that runs
+# at install, login, or on a schedule names it. Installing 1config changes no server.
+_vps_out="$(PB="$PLAYBOOKS" ROOT="$AGENTS_HOME" python3 - <<'PYVPS' 2>&1
+import os
+import re
+import sys
+
+root = os.environ["ROOT"]
+try:
+    text = open(os.path.join(os.environ["PB"], "vps-sites.md"), encoding="utf-8").read()
+except OSError:
+    print("playbooks/vps-sites.md is missing")
+    sys.exit(1)
+why = []
+ENV = r"(^|/)\.env(\.[^/]*)?/?$"
+GIT = r"(^|/)\.git(/.*)?$"
+# The mark that makes the pattern case-insensitive, on the pattern's own line.
+servers = {"OpenLiteSpeed": "[NC", "nginx": "~*", "Apache": "[NC", "Caddy": "(?i)"}
+for name, mark in servers.items():
+    m = re.search(r"^### %s\n(.*?)(?=^##+ |\Z)" % re.escape(name), text, re.S | re.M)
+    if not m:
+        why.append(f"no '### {name}' section")
+        continue
+    lines = m.group(1).splitlines()
+    for label, pat in ((".env", ENV), (".git", GIT)):
+        hits = [l for l in lines if pat in l]
+        if not hits:
+            why.append(f"{name}: the {label} pattern is missing or was changed")
+        elif not all(mark in l for l in hits):
+            why.append(f"{name}: a {label} line lacks {mark}, so it is case-sensitive")
+block = ["/.env", "/.env.local", "/.env.production", "/.ENV", "/.Env.Local", "/.env/", "/sub/.env",
+         "/sub/.env.production", "/sub/missing/.env.bak", "/.git", "/.git/", "/.git/config", "/.GIT/config",
+         "/.git/objects/ab/cdef", "/sub/.git/config", "/a/b/c/.git/HEAD"]
+passes = ["/", "/index.html", "/sub/page.html", "/.well-known/acme-challenge/token", "/.well-known/security.txt",
+          "/environment", "/environment/", "/env.html", "/.envrc", "/.gitignore", "/.github/workflows/x.yml",
+          "/my.env.html", "/git/config", "/sub/.environment"]
+env_re, git_re = re.compile(ENV, re.I), re.compile(GIT, re.I)
+for path in block:
+    if not (env_re.search(path) or git_re.search(path)):
+        why.append(f"the patterns do not block {path}")
+for path in passes:
+    if env_re.search(path) or git_re.search(path):
+        why.append(f"the patterns block {path}")
+# A public file: no address and no domain of a real server.
+for ip in set(re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", text)):
+    if ip != "127.0.0.1":
+        why.append(f"an IPv4 address in the playbook: {ip}")
+tld = r"(?:com|net|org|io|ai|dev|app|xyz|cloud|site|online|info)"
+for host in set(re.findall(r"\b(?:[a-z0-9-]+\.)+%s\b" % tld, text, re.I)):
+    if host.lower() != "example.com" and not host.lower().endswith(".example.com"):
+        why.append(f"a domain other than example.com in the playbook: {host}")
+# Text only. hooks/welcome.js is prose for a person and runs nothing.
+scripts = ["setup.sh", "sync.sh", "uninstall.sh"]
+for d in ("hooks", "updater", "systemd", "boot-dashboard", "bin", "omarchy-plugin"):
+    for base, dirs, files in os.walk(os.path.join(root, d)):
+        dirs[:] = [x for x in dirs if x != "__pycache__"]
+        scripts += [os.path.relpath(os.path.join(base, f), root) for f in files]
+for rel in scripts:
+    if rel == os.path.join("hooks", "welcome.js"):
+        continue
+    try:
+        body = open(os.path.join(root, rel), encoding="utf-8", errors="ignore").read()
+    except OSError:
+        continue
+    if "vps-sites" in body:
+        why.append(f"{rel} names the playbook: it must stay text an agent reads")
+# The places a person or an agent comes from.
+for rel in ("README.md", "SETUP.md", os.path.join("playbooks", "create-project.md")):
+    try:
+        if "vps-sites.md" not in open(os.path.join(root, rel), encoding="utf-8").read():
+            why.append(f"{rel} does not link playbooks/vps-sites.md")
+    except OSError:
+        why.append(f"{rel} is missing")
+print("; ".join(why))
+sys.exit(1 if why else 0)
+PYVPS
+)" && ok "vps-sites: four servers carry the same two patterns, the path table holds, no real server is named, no script runs it" \
+   || bad "playbooks/vps-sites.md: $_vps_out"
+
 echo "[rule oracles]"
 if [ -x "$HOOKS/rule-oracles.sh" ]; then
   if bash "$HOOKS/rule-oracles.sh"; then
@@ -2530,6 +2613,16 @@ for _k in $_lp_keys; do
     bad "local.json key $_k changes nothing: a promise with no reader"
   fi
 done
+# The opposite promise. Key `vps` holds a person's server facts for an agent
+# (playbooks/vps-sites.md). setup.sh must write nothing for it: an install acts
+# on no server.
+printf '%s\n' '{"vps": {"ssh": "fixture-alias", "web_server": "nginx", "exceptions": []}}' > "$_epd/vps.json"
+_lp_vps="$(_lp_dry "$_epd/vps.json")"
+if [ -n "$_lp_base" ] && [ "$_lp_base" = "$_lp_vps" ]; then
+  ok "local.json key vps changes nothing setup writes"
+else
+  bad "local.json key vps changed what setup writes: server facts are for the agent, not the installer"
+fi
 # With autonomy on, no tool gets an ask rule: one would bring the git push
 # prompt back (OpenCode takes the last match, Grok honours a shell ask). With
 # it off, all four with a permission file get them. Read from what the dry run would write.
